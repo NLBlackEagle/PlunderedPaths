@@ -1,5 +1,11 @@
-FermiumTemplateMod
+# Plundered Paths
 
-A template mod for 1.12.2 using FermiumBooter for mixins, including some basic modding examples.
+A Minecraft 1.12.2 Forge mod by NLBlackEagle.
 
-Search and refactor any names using "ReplaceMe" or "Example" to fit your needs.
+Plundered Paths adds the Wanderer's Compass, a compass that points to biomes and structures.
+It records the biomes you pass through while you carry it, and it learns new targets from
+Forgotten Coordinates found in chest loot.
+
+Every name can be changed through the language file.
+
+Built on FermiumBooter for mixins.
