@@ -3,14 +3,15 @@ package plunderedpaths.recipe;
 import net.minecraft.inventory.InventoryCrafting;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.crafting.IRecipe;
-import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 import net.minecraftforge.registries.IForgeRegistryEntry;
 import plunderedpaths.compass.CompassTargets;
+import plunderedpaths.compass.Target;
 import plunderedpaths.handlers.ModRegistry;
 
 /**
- * Wanderer's Compass + Forgotten Coordinates: adds the coordinates' target to the compass.
+ * Wanderer's Compass + written Forgotten Coordinates: adds all the note's targets to the compass (the note is used up).
+ * Compass + blank note is {@link RecipeCopyTarget}.
  */
 public class RecipeAddCoordinates extends IForgeRegistryEntry.Impl<IRecipe> implements IRecipe {
 
@@ -26,7 +27,9 @@ public class RecipeAddCoordinates extends IForgeRegistryEntry.Impl<IRecipe> impl
 
         ItemStack result = inputs[0].copy();
         result.setCount(1);
-        CompassTargets.addTarget(result, CompassTargets.getTarget(inputs[1]));
+        for (Target target : CompassTargets.getTargets(inputs[1])) {
+            CompassTargets.addTarget(result, target);
+        }
         return result;
     }
 
@@ -45,7 +48,7 @@ public class RecipeAddCoordinates extends IForgeRegistryEntry.Impl<IRecipe> impl
         return true;
     }
 
-    /** Returns {compass, coordinates} when the grid holds exactly one of each and the coordinates carry a target, else null. */
+    /** Returns {compass, coordinates} when the grid holds exactly one of each and the coordinates hold at least one target, else null. */
     private static ItemStack[] findInputs(InventoryCrafting inv) {
         ItemStack compass = ItemStack.EMPTY;
         ItemStack coordinates = ItemStack.EMPTY;
@@ -60,7 +63,6 @@ public class RecipeAddCoordinates extends IForgeRegistryEntry.Impl<IRecipe> impl
         }
 
         if (compass.isEmpty() || coordinates.isEmpty()) return null;
-        NBTTagCompound target = CompassTargets.getTarget(coordinates);
-        return target != null ? new ItemStack[]{compass, coordinates} : null;
+        return CompassTargets.getTargetCount(coordinates) > 0 ? new ItemStack[]{compass, coordinates} : null;
     }
 }

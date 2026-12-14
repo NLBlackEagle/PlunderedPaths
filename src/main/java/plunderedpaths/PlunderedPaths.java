@@ -7,11 +7,17 @@ import net.minecraftforge.fml.common.SidedProxy;
 import net.minecraftforge.fml.common.event.FMLPostInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 import net.minecraftforge.fml.common.event.FMLServerStartedEvent;
+import net.minecraftforge.fml.common.event.FMLServerStartingEvent;
+import net.minecraftforge.fml.common.event.FMLServerStoppedEvent;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import plunderedpaths.command.CommandPlunderedPaths;
+import plunderedpaths.compass.search.TargetResolver;
 import plunderedpaths.compat.otg.OTGStructureLists;
+import plunderedpaths.config.BiomeLists;
 import plunderedpaths.config.VanillaStructureList;
 import plunderedpaths.handlers.ModRegistry;
+import plunderedpaths.network.PacketHandler;
 import plunderedpaths.proxy.CommonProxy;
 
 import java.io.File;
@@ -38,9 +44,11 @@ public class PlunderedPaths {
     public void preInit(FMLPreInitializationEvent event) {
         configDir = new File(event.getModConfigurationDirectory(), MODID);
         ModRegistry.init();
+        PacketHandler.init();
         PROXY.preInit();
 
         VanillaStructureList.init(configDir);
+        BiomeLists.init(configDir);
         if (isOTGLoaded()) OTGStructureLists.init(configDir);
     }
 
@@ -50,8 +58,20 @@ public class PlunderedPaths {
     }
 
     @Mod.EventHandler
+    public void serverStarting(FMLServerStartingEvent event) {
+        event.registerServerCommand(new CommandPlunderedPaths());
+    }
+
+    @Mod.EventHandler
     public void serverStarted(FMLServerStartedEvent event) {
+        BiomeLists.loadAll();
         if (isOTGLoaded()) OTGStructureLists.get().scanLoadedWorlds();
+    }
+
+    @Mod.EventHandler
+    public void serverStopped(FMLServerStoppedEvent event) {
+        BiomeLists.clear();
+        TargetResolver.clear();
     }
 
     public static boolean isOTGLoaded() {

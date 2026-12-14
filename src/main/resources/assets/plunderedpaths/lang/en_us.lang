@@ -1,2 +1,38 @@
 item.plunderedpaths.compass.name=Wanderer's Compass
 item.plunderedpaths.coordinates.name=Forgotten Coordinates
+
+plunderedpaths.compass.targeting=Targeting: %s (%s)
+plunderedpaths.compass.recorded=You record %s to your compass.
+plunderedpaths.compass.recorded.border=You find yourself in %2$s, you record the biome it borders: %1$s.
+plunderedpaths.compass.recorded.river=You record %1$s, through which this river seems to flow.
+plunderedpaths.compass.recorded.isle=You record %1$s, in which you found %2$s.
+plunderedpaths.compass.recorded.other=You record %1$s, of which %2$s seems to be a part.
+plunderedpaths.compass.already_recorded=You already recorded %s.
+plunderedpaths.compass.not_recordable=You fail to record %s, its location seems to be drifting.
+plunderedpaths.compass.record_hint=Right-click: record the biome you are in
+plunderedpaths.compass.no_targets=No recorded locations
+plunderedpaths.compass.position=%s/%s
+plunderedpaths.compass.dimension_count=%s: %s locations
+plunderedpaths.compass.more_dimensions=...and %s more dimensions
+plunderedpaths.compass.shift_hint=Hold Shift to show nearby locations
+plunderedpaths.compass.scroll_hint=Shift + scroll: change target, Ctrl + scroll: change dimension
+plunderedpaths.coordinates.blank=Blank
+plunderedpaths.coordinates.write_hint=Right-click: note down the biome you are in
+plunderedpaths.coordinates.written=You note down %s.
+plunderedpaths.coordinates.already_written=You already noted down %s.
+plunderedpaths.coordinates.not_writable=You fail to note down %s, its location seems to be drifting.
+plunderedpaths.debug.coords=[%s, %s]
+plunderedpaths.debug.coords_recorded=[recorded at %s, %s]
+plunderedpaths.debug.not_found=[none within range]
+
+commands.plunderedpaths.usage=/plunderedpaths debug [on|off]  or  /plunderedpaths addtarget structure <name>
+commands.plunderedpaths.addtarget.added=Added %s.
+commands.plunderedpaths.addtarget.exists=It already holds %s.
+commands.plunderedpaths.addtarget.no_compass=Hold a compass or Forgotten Coordinates to add a target.
+commands.plunderedpaths.debug.on=Plundered Paths debug on: compasses show target coordinates.
+commands.plunderedpaths.debug.off=Plundered Paths debug off.
+
+plunderedpaths.dimension.overworld=Overworld
+plunderedpaths.dimension.the_nether=The Nether
+plunderedpaths.dimension.the_end=The End
+plunderedpaths.dimension.unknown=Dimension %s

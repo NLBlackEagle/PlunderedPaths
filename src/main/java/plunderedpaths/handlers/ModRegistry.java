@@ -10,6 +10,8 @@ import plunderedpaths.PlunderedPaths;
 import plunderedpaths.item.ItemCoordinates;
 import plunderedpaths.item.ItemCompass;
 import plunderedpaths.recipe.RecipeAddCoordinates;
+import plunderedpaths.recipe.RecipeCopyTarget;
+import plunderedpaths.recipe.RecipeMergeCoordinates;
 
 @Mod.EventBusSubscriber(modid = PlunderedPaths.MODID)
 public class ModRegistry {
@@ -32,5 +34,7 @@ public class ModRegistry {
     @SubscribeEvent
     public static void registerRecipeEvent(RegistryEvent.Register<IRecipe> event) {
         event.getRegistry().register(new RecipeAddCoordinates().setRegistryName(new ResourceLocation(PlunderedPaths.MODID, "add_coordinates")));
+        event.getRegistry().register(new RecipeCopyTarget().setRegistryName(new ResourceLocation(PlunderedPaths.MODID, "copy_target")));
+        event.getRegistry().register(new RecipeMergeCoordinates().setRegistryName(new ResourceLocation(PlunderedPaths.MODID, "merge_coordinates")));
     }
 }

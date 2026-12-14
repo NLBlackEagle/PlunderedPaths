@@ -6,6 +6,7 @@ import net.minecraftforge.fml.client.event.ConfigChangedEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import plunderedpaths.PlunderedPaths;
+import plunderedpaths.compass.BiomeRecorder;
 
 @Config(modid = PlunderedPaths.MODID)
 public class ForgeConfigHandler {
@@ -28,9 +29,53 @@ public class ForgeConfigHandler {
 				"minecraft:chests/woodland_mansion;0.20"
 		};
 
-		@Config.Comment("If true, a Wanderer's Compass in the player's inventory records every new biome the player enters.")
-		@Config.Name("Record Visited Biomes")
-		public boolean recordVisitedBiomes = true;
+		@Config.Comment("How compasses record biomes.\n" +
+				"MANUAL: right-click while holding the compass records the biome you are in.\n" +
+				"AUTOMATIC: every compass in your inventory records each new biome you enter. Right-click still works.")
+		@Config.Name("Recording Mode")
+		public BiomeRecorder.RecordingMode recordingMode = BiomeRecorder.RecordingMode.MANUAL;
+
+		@Config.Comment("AUTOMATIC mode only: if true, the action bar shows a message each time a compass records a new biome.\n" +
+				"Manual recording always shows a message.")
+		@Config.Name("Show Biome Recorded Message")
+		public boolean showBiomeRecordedMessage = false;
+
+		@Config.Comment("Targets every new compass starts with, added the first time it is in a player's inventory.\n" +
+				"Format: kind;dimension;id\n" +
+				"  biome;0;minecraft:plains        (biome registry name)\n" +
+				"  structure;0;Stronghold          (Village, Stronghold, Temple, Mansion, Monument, Fortress, EndCity, Mineshaft)")
+		@Config.Name("Default Targets")
+		public String[] defaultTargets = {};
+
+		@Config.Comment("How far (in blocks) a compass searches for the nearest area of its target biome.\n" +
+				"Larger values find rare biomes from further away, but the first search in a new region takes longer.")
+		@Config.Name("Biome Search Radius")
+		@Config.RangeInt(min = 256, max = 100000)
+		public int searchRadius = 4096;
+
+		@Config.Comment("Size (in blocks) of the square read around a found biome to locate its heart, the point furthest\n" +
+				"from its edges. Biomes larger than this point to the deepest point of the part that was read.")
+		@Config.Name("Biome Heart Window")
+		@Config.RangeInt(min = 128, max = 4096)
+		public int heartWindow = 1024;
+
+		@Config.Comment("Compasses search again right away on teleport, login, respawn and dimension change, and when a compass\n" +
+				"is equipped or its target changes. Besides that, every this many seconds the server checks whether the\n" +
+				"player moved more than Compass Update Distance blocks since the last search.")
+		@Config.Name("Compass Update Interval")
+		@Config.RangeInt(min = 1, max = 3600)
+		public int updateIntervalSeconds = 5;
+
+		@Config.Comment("How far (in blocks) a player must move from where the last search started before the periodic\n" +
+				"check searches again for the nearest instance of the compass target.")
+		@Config.Name("Compass Update Distance")
+		@Config.RangeInt(min = 16, max = 100000)
+		public int updateDistance = 128;
+
+		@Config.Comment("Milliseconds per server tick that compass searches may use. Searches continue on later ticks.")
+		@Config.Name("Search Time Budget")
+		@Config.RangeDouble(min = 0.1, max = 20.0)
+		public double searchBudgetMs = 2.0;
 	}
 
 	@Mod.EventBusSubscriber(modid = PlunderedPaths.MODID)

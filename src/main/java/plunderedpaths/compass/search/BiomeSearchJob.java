@@ -1,0 +1,155 @@
+package plunderedpaths.compass.search;
+
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.world.World;
+import net.minecraft.world.biome.Biome;
+import net.minecraftforge.fml.common.registry.ForgeRegistries;
+import plunderedpaths.config.BiomeLists;
+
+import java.util.BitSet;
+
+/**
+ * Finds the nearest area of a biome around a position and its heart.
+ * <ol>
+ *     <li>Ring search over tiles of the predicted biome map, nearest first, until no closer cell is possible.</li>
+ *     <li>If the nearest cell lies in an area computed before, its heart is known.</li>
+ *     <li>Otherwise read every tile of the heart window (spread over ticks), then compute the heart.</li>
+ * </ol>
+ */
+public class BiomeSearchJob extends SearchJob {
+
+    private static final int TILE = BiomeTileCache.TILE;
+
+    private final BiomeTileCache cache;
+    private final int dim;
+    private final String biomeId;
+    private final int originX, originZ; // cells
+    private final int maxRing;
+    private final int windowCells;
+
+    private int target = -1;
+    private int ring = 0;
+    private int ringIndex = 0;
+    private int bestX, bestZ;
+    private long bestDist = Long.MAX_VALUE;
+
+    private boolean scanning = true;
+    private int windowTile = 0;
+
+    /**
+     * @param radiusBlocks how far to search
+     * @param windowBlocks size of the heart window
+     */
+    public BiomeSearchJob(World world, String biomeId, int blockX, int blockZ, int radiusBlocks, int windowBlocks) {
+        this.cache = BiomeTileCache.get(world);
+        this.dim = world.provider.getDimension();
+        this.biomeId = biomeId;
+        this.originX = blockX >> 2;
+        this.originZ = blockZ >> 2;
+        this.maxRing = Math.max(1, radiusBlocks / (TILE * 4));
+        this.windowCells = Math.max(TILE, windowBlocks / 4);
+    }
+
+    @Override
+    public boolean step(long deadline) {
+        if (target < 0) {
+            Biome biome = ForgeRegistries.BIOMES.getValue(new ResourceLocation(biomeId));
+            if (biome == null) return true;
+            target = cache.indexOf(biome);
+        }
+        if (scanning) {
+            if (!scan(deadline)) return false;
+            scanning = false;
+            if (bestDist == Long.MAX_VALUE) return true; // not within range
+
+            BiomeHearts.Area cached = BiomeHearts.findCached(dim, biomeId, bestX, bestZ);
+            if (cached != null) {
+                setResult(cached.heartX * 4 + 2, cached.heartZ * 4 + 2);
+                return true;
+            }
+        }
+        return heart(deadline);
+    }
+
+    /** @return true when the scan is finished */
+    private boolean scan(long deadline) {
+        int originTileX = Math.floorDiv(originX, TILE);
+        int originTileZ = Math.floorDiv(originZ, TILE);
+        while (ring <= maxRing) {
+            // Cells in this ring are at least (ring - 1) tiles away: stop once that can't beat the best.
+            if (bestDist != Long.MAX_VALUE) {
+                long minDist = (long) Math.max(0, ring - 1) * TILE;
+                if (minDist * minDist > bestDist) return true;
+            }
+            int count = ring == 0 ? 1 : ring * 8;
+            while (ringIndex < count) {
+                int[] offset = ringOffset(ring, ringIndex);
+                int tileX = originTileX + offset[0];
+                int tileZ = originTileZ + offset[1];
+                boolean wasKnown = cache.isKnown(tileX, tileZ);
+                if (cache.contains(tileX, tileZ, target)) checkTile(tileX, tileZ);
+                ringIndex++;
+                if (!wasKnown && System.nanoTime() > deadline) return false;
+            }
+            ring++;
+            ringIndex = 0;
+        }
+        return true;
+    }
+
+    private void checkTile(int tileX, int tileZ) {
+        short[] cells = cache.getTile(tileX, tileZ);
+        for (int i = 0; i < cells.length; i++) {
+            if (cells[i] != target) continue;
+            long dx = tileX * TILE + i % TILE - originX;
+            long dz = tileZ * TILE + i / TILE - originZ;
+            long dist = dx * dx + dz * dz;
+            if (dist < bestDist) {
+                bestDist = dist;
+                bestX = tileX * TILE + i % TILE;
+                bestZ = tileZ * TILE + i / TILE;
+            }
+        }
+    }
+
+    /** @return true when done */
+    private boolean heart(long deadline) {
+        int x0 = bestX - windowCells / 2;
+        int z0 = bestZ - windowCells / 2;
+        int fromTileX = Math.floorDiv(x0, TILE);
+        int fromTileZ = Math.floorDiv(z0, TILE);
+        int tilesX = Math.floorDiv(x0 + windowCells - 1, TILE) - fromTileX + 1;
+        int tilesZ = Math.floorDiv(z0 + windowCells - 1, TILE) - fromTileZ + 1;
+        while (windowTile < tilesX * tilesZ) {
+            cache.getTile(fromTileX + windowTile % tilesX, fromTileZ + windowTile / tilesX);
+            windowTile++;
+            if (System.nanoTime() > deadline) return false;
+        }
+
+        BitSet children = new BitSet();
+        World world = cache.getWorld();
+        for (int i = 0; i < cache.paletteSize(); i++) {
+            Biome biome = cache.biomeAt(i);
+            if (biome.getRegistryName() != null && BiomeLists.isChildOf(world, biome.getRegistryName().toString(), biomeId)) {
+                children.set(i);
+            }
+        }
+        BiomeHearts.Area area = BiomeHearts.compute(cache, dim, biomeId, target, children, bestX, bestZ, windowCells);
+        setResult(area.heartX * 4 + 2, area.heartZ * 4 + 2);
+        return true;
+    }
+
+    /** The index-th tile of a ring around (0, 0): top row, right column, bottom row, left column. */
+    private static int[] ringOffset(int ring, int index) {
+        if (ring == 0) return new int[]{0, 0};
+        int side = ring * 2;
+        int edge = index / side;
+        int along = index % side;
+        switch (edge) {
+            case 0: return new int[]{-ring + along, -ring};
+            case 1: return new int[]{ring, -ring + along};
+            case 2: return new int[]{ring - along, ring};
+            default: return new int[]{-ring, ring - along};
+        }
+    }
+}

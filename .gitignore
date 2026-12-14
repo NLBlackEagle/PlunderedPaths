@@ -24,3 +24,5 @@ gradle-app.setting
 !src/**/libs/
 **/out/
 !src/**/out/
+# Local design notes
+DESIGN.md

@@ -2,5 +2,9 @@
   "parent": "item/generated",
   "textures": {
     "layer0": "minecraft:items/paper"
-  }
+  },
+  "overrides": [
+    { "predicate": { "plunderedpaths:written": 0 }, "model": "plunderedpaths:item/coordinates_blank" },
+    { "predicate": { "plunderedpaths:written": 1 }, "model": "plunderedpaths:item/coordinates_written" }
+  ]
 }

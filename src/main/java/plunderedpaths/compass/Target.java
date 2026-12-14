@@ -1,0 +1,87 @@
+package plunderedpaths.compass;
+
+import net.minecraft.nbt.NBTTagCompound;
+
+/**
+ * One location a compass or note can point to.
+ * <ul>
+ *     <li>{@code Kind}: what it is, e.g. {@link #KIND_BIOME}</li>
+ *     <li>{@code Id}: registry name of the biome (or structure name later)</li>
+ *     <li>{@code Name}: display name, stored when recorded because the client may not know the biome (OTG virtual biomes)</li>
+ *     <li>{@code Dim}: the dimension it belongs to</li>
+ *     <li>{@code X}, {@code Z}: where it was recorded or found. The compass points to the nearest instance
+ *     around the player instead, resolved by the server (see {@code TargetResolver})</li>
+ * </ul>
+ */
+public final class Target {
+
+    public static final String KIND_BIOME = "biome";
+    /** A structure type, by the name {@code World.findNearestStructure} takes (Village, Stronghold, ...). */
+    public static final String KIND_STRUCTURE = "structure";
+
+    private static final String TAG_KIND = "Kind";
+    private static final String TAG_ID = "Id";
+    private static final String TAG_NAME = "Name";
+    private static final String TAG_DIM = "Dim";
+    private static final String TAG_X = "X";
+    private static final String TAG_Z = "Z";
+
+    public final String kind;
+    public final String id;
+    public final String name;
+    public final int dim;
+    public final int x;
+    public final int z;
+
+    public Target(String kind, String id, String name, int dim, int x, int z) {
+        this.kind = kind;
+        this.id = id;
+        this.name = name;
+        this.dim = dim;
+        this.x = x;
+        this.z = z;
+    }
+
+    public static Target fromNBT(NBTTagCompound tag) {
+        return new Target(tag.getString(TAG_KIND), tag.getString(TAG_ID), tag.getString(TAG_NAME),
+                tag.getInteger(TAG_DIM), tag.getInteger(TAG_X), tag.getInteger(TAG_Z));
+    }
+
+    public NBTTagCompound toNBT() {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setString(TAG_KIND, kind);
+        tag.setString(TAG_ID, id);
+        tag.setString(TAG_NAME, name);
+        tag.setInteger(TAG_DIM, dim);
+        tag.setInteger(TAG_X, x);
+        tag.setInteger(TAG_Z, z);
+        return tag;
+    }
+
+    /** Same kind, id and dimension: a compass holds each biome once per dimension. */
+    public boolean sameAs(Target other) {
+        return kind.equals(other.kind) && id.equals(other.id) && dim == other.dim;
+    }
+
+    /** Cheap check against a stored tag, without building a Target. */
+    static boolean matches(NBTTagCompound tag, String kind, String id, int dim) {
+        return tag.getInteger(TAG_DIM) == dim && id.equals(tag.getString(TAG_ID)) && kind.equals(tag.getString(TAG_KIND));
+    }
+
+    static int dimOf(NBTTagCompound tag) {
+        return tag.getInteger(TAG_DIM);
+    }
+
+    /** Sort order: by dimension, then by display name. */
+    static int compare(NBTTagCompound tag, Target target) {
+        int byDim = Integer.compare(tag.getInteger(TAG_DIM), target.dim);
+        if (byDim != 0) return byDim;
+        String name = tag.getString(TAG_NAME).isEmpty() ? tag.getString(TAG_ID) : tag.getString(TAG_NAME);
+        return name.compareToIgnoreCase(target.getDisplayName());
+    }
+
+    /** Display name, falling back to the id. */
+    public String getDisplayName() {
+        return name.isEmpty() ? id : name;
+    }
+}
