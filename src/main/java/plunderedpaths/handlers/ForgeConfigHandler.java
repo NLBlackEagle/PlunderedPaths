@@ -47,13 +47,21 @@ public class ForgeConfigHandler {
 		@Config.Name("Default Targets")
 		public String[] defaultTargets = {};
 
-		@Config.Comment("How far (in blocks) a compass searches for the nearest area of its target biome.\n" +
-				"Larger values find rare biomes from further away. They don't cost TPS (see Search Time Budget), only time:\n" +
-				"a biome that isn't within reach is searched for longer, growing with the radius squared. Areas searched once\n" +
-				"are remembered until the server stops, so later searches there are quick.")
-		@Config.Name("Biome Search Radius")
+		@Config.Comment("How far (in blocks) a compass always searches for the nearest area of its target biome, reading\n" +
+				"every part of the biome map it doesn't know yet. Within this radius the nearest area is always found.\n" +
+				"Only when there is none, the search goes on to the Biome Search Wide Radius.")
+		@Config.Name("Biome Search Close Radius")
 		@Config.RangeInt(min = 256, max = 100000)
-		public int searchRadius = 50000;
+		public int searchCloseRadius = 4096;
+
+		@Config.Comment("How far (in blocks) a compass searches for its target biome when there is none within the close\n" +
+				"radius. First through the parts of the biome map already known (remembered with the world, so this is\n" +
+				"quick): an area found there is used, even if unread parts might hold a closer one. Only if none is known,\n" +
+				"the unread parts are read, nearest first, until the Biome Search Time Limit. Larger values find rare\n" +
+				"biomes from further away; they don't cost TPS (see Search Time Budget), only search time.")
+		@Config.Name("Biome Search Wide Radius")
+		@Config.RangeInt(min = 256, max = 100000)
+		public int searchWideRadius = 50000;
 
 		@Config.Comment("Longest time (in seconds) one compass search for a biome may run before it stops with the nearest\n" +
 				"match found so far, or none. Areas it read stay remembered, so the next search (after moving, a teleport or\n" +

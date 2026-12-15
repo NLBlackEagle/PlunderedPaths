@@ -190,8 +190,9 @@ public final class TargetResolver {
 
     private static SearchJob createJob(World world, Target target, int x, int z) {
         if (Target.KIND_BIOME.equals(target.kind)) {
-            return new BiomeSearchJob(world, target.id, x, z, ForgeConfigHandler.server.searchRadius,
-                    ForgeConfigHandler.server.heartWindow, ForgeConfigHandler.server.searchTimeLimitSeconds);
+            return new BiomeSearchJob(world, target.id, x, z, ForgeConfigHandler.server.searchCloseRadius,
+                    ForgeConfigHandler.server.searchWideRadius, ForgeConfigHandler.server.heartWindow,
+                    ForgeConfigHandler.server.searchTimeLimitSeconds);
         }
         if (Target.KIND_STRUCTURE.equals(target.kind)) {
             return new StructureSearchJob(world, target.id, x, z);
@@ -275,6 +276,12 @@ public final class TargetResolver {
     @SubscribeEvent
     public static void onChangeDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         PLAYERS.put(event.player.getUniqueID(), new PlayerState());
+    }
+
+    /** World save (also the autosave): save the biome tiles read since the last one. */
+    @SubscribeEvent
+    public static void onWorldSave(WorldEvent.Save event) {
+        if (!event.getWorld().isRemote) BiomeTileCache.save(event.getWorld().provider.getDimension());
     }
 
     @SubscribeEvent
