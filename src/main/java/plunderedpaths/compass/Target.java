@@ -11,6 +11,9 @@ import net.minecraft.nbt.NBTTagCompound;
  *     <li>{@code Dim}: the dimension it belongs to</li>
  *     <li>{@code X}, {@code Z}: where it was recorded or found. The compass points to the nearest instance
  *     around the player instead, resolved by the server (see {@code TargetResolver})</li>
+ *     <li>{@code Ancient}: X/Z lies in the ancient lands (a painted biome map); only flavour for notes. A compass
+ *     shows where its target resolves to right now instead (see {@code LiveTargets})</li>
+ *     <li>{@code Flavour}: the flavour set of the world it was written in ({@link FlavourSets}), for a note's lore</li>
  * </ul>
  */
 public final class Target {
@@ -25,6 +28,8 @@ public final class Target {
     private static final String TAG_DIM = "Dim";
     private static final String TAG_X = "X";
     private static final String TAG_Z = "Z";
+    private static final String TAG_ANCIENT = "Ancient";
+    private static final String TAG_FLAVOUR = "Flavour";
 
     public final String kind;
     public final String id;
@@ -32,19 +37,33 @@ public final class Target {
     public final int dim;
     public final int x;
     public final int z;
+    public final boolean ancient;
+    /** Flavour set, "" for none. */
+    public final String flavour;
 
     public Target(String kind, String id, String name, int dim, int x, int z) {
+        this(kind, id, name, dim, x, z, false, "");
+    }
+
+    public Target(String kind, String id, String name, int dim, int x, int z, boolean ancient, String flavour) {
         this.kind = kind;
         this.id = id;
         this.name = name;
         this.dim = dim;
         this.x = x;
         this.z = z;
+        this.ancient = ancient;
+        this.flavour = flavour;
+    }
+
+    /** A copy carrying the note flavour of where it was written. */
+    public Target withFlavour(boolean ancient, String flavour) {
+        return new Target(kind, id, name, dim, x, z, ancient, flavour);
     }
 
     public static Target fromNBT(NBTTagCompound tag) {
         return new Target(tag.getString(TAG_KIND), tag.getString(TAG_ID), tag.getString(TAG_NAME),
-                tag.getInteger(TAG_DIM), tag.getInteger(TAG_X), tag.getInteger(TAG_Z));
+                tag.getInteger(TAG_DIM), tag.getInteger(TAG_X), tag.getInteger(TAG_Z), tag.getBoolean(TAG_ANCIENT), tag.getString(TAG_FLAVOUR));
     }
 
     public NBTTagCompound toNBT() {
@@ -55,6 +74,8 @@ public final class Target {
         tag.setInteger(TAG_DIM, dim);
         tag.setInteger(TAG_X, x);
         tag.setInteger(TAG_Z, z);
+        if (ancient) tag.setBoolean(TAG_ANCIENT, true);
+        if (!flavour.isEmpty()) tag.setString(TAG_FLAVOUR, flavour);
         return tag;
     }
 

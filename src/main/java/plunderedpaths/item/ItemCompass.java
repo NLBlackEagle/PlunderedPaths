@@ -20,6 +20,7 @@ import plunderedpaths.PlunderedPaths;
 import plunderedpaths.client.TargetText;
 import plunderedpaths.compass.BiomeRecorder;
 import plunderedpaths.compass.CompassTargets;
+import plunderedpaths.compass.LiveTargets;
 import plunderedpaths.compass.DefaultTargets;
 import plunderedpaths.compass.Target;
 
@@ -73,6 +74,13 @@ public class ItemCompass extends Item {
         int selected = CompassTargets.getSelected(stack);
         if (selected >= 0) {
             tooltip.add(TextFormatting.GOLD + TargetText.targetingWithPosition(stack, selected));
+            // Where the target resolves to right now: the remnant (painted map) or the wilds. Nothing until resolved,
+            // and a pack can blank either line in its lang file.
+            LiveTargets.Position live = LiveTargets.get(targets.get(selected));
+            if (live != null && live.found) {
+                String line = TargetText.compassFlavour(live);
+                if (!line.isEmpty()) tooltip.add(TextFormatting.DARK_PURPLE + "" + TextFormatting.ITALIC + "  " + line);
+            }
         }
 
         // Count per dimension, in list order (the list is sorted by dimension).
@@ -113,7 +121,7 @@ public class ItemCompass extends Item {
         if (from > first) tooltip.add(TextFormatting.GRAY + "  ...");
         for (int i = from; i <= to; i++) {
             TextFormatting color = i == selected ? TextFormatting.YELLOW : TextFormatting.WHITE;
-            tooltip.add(color + "  " + targets.get(i).getDisplayName() + TargetText.debugCoords(targets.get(i)));
+            tooltip.add(color + "  " + TargetText.liveName(targets.get(i)) + TargetText.debugCoords(targets.get(i)));
         }
         if (to < last) tooltip.add(TextFormatting.GRAY + "  ...");
     }

@@ -14,6 +14,7 @@ import net.minecraftforge.fml.common.gameevent.PlayerEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 import plunderedpaths.PlunderedPaths;
 import plunderedpaths.compass.CompassTargets;
+import plunderedpaths.compass.FlavourSets;
 import plunderedpaths.compass.LiveTargets;
 import plunderedpaths.compass.Target;
 import plunderedpaths.handlers.ForgeConfigHandler;
@@ -220,8 +221,10 @@ public final class TargetResolver {
                 state.pending = false;
                 EntityPlayerMP player = FMLCommonHandler.instance().getMinecraftServerInstance().getPlayerList().getPlayerByUUID(queued.player);
                 if (player != null) {
-                    PacketHandler.CHANNEL.sendTo(new MessageTargetPosition(queued.key, queued.job.isFound(),
-                            queued.job.getResultX(), queued.job.getResultZ()), player);
+                    SearchJob job = queued.job;
+                    boolean ancient = job.isFound() && ImageHearts.isPainted(player.world, job.getResultX(), job.getResultZ());
+                    PacketHandler.CHANNEL.sendTo(new MessageTargetPosition(queued.key, job.isFound(),
+                            job.getResultX(), job.getResultZ(), ancient, FlavourSets.get(player.world)), player);
                 }
             } else if (queued.job.isWaiting()) {
                 waiting.add(queued);

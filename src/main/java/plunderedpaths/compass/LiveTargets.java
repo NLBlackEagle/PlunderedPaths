@@ -14,15 +14,21 @@ public final class LiveTargets {
     public static final class Position {
         public final boolean found;
         public final int x, z;
+        /** The position lies in the ancient lands (a painted biome map). */
+        public final boolean ancient;
+        /** The world's flavour set ({@link FlavourSets}), "" for none. */
+        public final String flavour;
 
-        Position(boolean found, int x, int z) {
+        Position(boolean found, int x, int z, boolean ancient, String flavour) {
             this.found = found;
             this.x = x;
             this.z = z;
+            this.ancient = ancient;
+            this.flavour = flavour;
         }
     }
 
-    public static final Position NOT_FOUND = new Position(false, 0, 0);
+    public static final Position NOT_FOUND = new Position(false, 0, 0, false, "");
 
     private static final Map<String, Position> POSITIONS = new ConcurrentHashMap<>();
 
@@ -32,8 +38,14 @@ public final class LiveTargets {
         return dim + "|" + kind + "|" + id;
     }
 
-    public static void set(String key, boolean found, int x, int z) {
-        POSITIONS.put(key, found ? new Position(true, x, z) : NOT_FOUND);
+    public static void set(String key, boolean found, int x, int z, boolean ancient, String flavour) {
+        POSITIONS.put(key, found ? new Position(true, x, z, ancient, flavour) : NOT_FOUND);
+    }
+
+    /** Whether the target currently resolves into the ancient lands (false while unknown). */
+    public static boolean isAncient(Target target) {
+        Position pos = get(target);
+        return pos != null && pos.ancient;
     }
 
     /** The resolved position, {@link #NOT_FOUND}, or null while not resolved yet. */

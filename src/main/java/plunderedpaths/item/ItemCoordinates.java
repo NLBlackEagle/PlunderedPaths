@@ -22,7 +22,9 @@ import plunderedpaths.client.TargetText;
 import plunderedpaths.compass.BiomeLookup;
 import plunderedpaths.compass.BiomeRecorder;
 import plunderedpaths.compass.CompassTargets;
+import plunderedpaths.compass.FlavourSets;
 import plunderedpaths.compass.Target;
+import plunderedpaths.compass.search.ImageHearts;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -55,6 +57,11 @@ public class ItemCoordinates extends Item {
         if (world.isRemote) return new ActionResult<>(EnumActionResult.SUCCESS, stack);
 
         Target target = BiomeRecorder.currentBiome(player);
+        if (target != null) {
+            // Where it was written: only flavour (the note's lore), compasses work it out where they point.
+            boolean ancient = ImageHearts.isPainted(world, (int) Math.floor(player.posX), (int) Math.floor(player.posZ));
+            target = target.withFlavour(ancient, FlavourSets.get(world));
+        }
         if (target == null) {
             Biome here = BiomeLookup.getBiome(world, new BlockPos(player));
             if (here != null) {
@@ -89,7 +96,11 @@ public class ItemCoordinates extends Item {
             return;
         }
         for (Target target : targets) {
-            tooltip.add(TextFormatting.WHITE + target.getDisplayName() + TextFormatting.DARK_AQUA + " (" + TargetText.dimensionName(target.dim) + ")" + TargetText.debugCoords(target));
+            tooltip.add(TextFormatting.WHITE + TargetText.name(target, target.ancient) + TextFormatting.DARK_AQUA + " (" + TargetText.dimensionName(target.dim) + ")" + TargetText.debugCoords(target));
+        }
+        if (targets.size() == 1) {
+            String lore = TargetText.noteLore(targets.get(0));
+            if (!lore.isEmpty()) tooltip.add(TextFormatting.DARK_PURPLE + "" + TextFormatting.ITALIC + lore);
         }
         tooltip.add(TextFormatting.DARK_GRAY + I18n.format("plunderedpaths.coordinates.write_hint"));
     }

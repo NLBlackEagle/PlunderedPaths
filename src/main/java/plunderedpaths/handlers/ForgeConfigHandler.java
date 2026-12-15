@@ -72,6 +72,16 @@ public class ForgeConfigHandler {
 		@Config.RangeInt(min = 16, max = 100000)
 		public int updateDistance = 128;
 
+		@Config.Comment("Flavour text per world, shown under the compass target and on Forgotten Coordinates.\n" +
+				"Format: preset=set. preset is an OTG preset (world folder) name or a dimension type name; set picks the lang keys\n" +
+				"plunderedpaths.compass.<ancient|wilds>.<set> and plunderedpaths.coordinates.lore.<ancient|wilds>.<set>.0, .1, ...\n" +
+				"(ancient = inside a painted FromImage map area, wilds = outside it). Worlds not listed show no flavour text.")
+		@Config.Name("Flavour Sets")
+		public String[] flavourSets = {
+				"DregoraRL=dregora",
+				"Underneath=dregora_underneath"
+		};
+
 		@Config.Comment("Milliseconds per server tick that compass searches may use. Searches continue on later ticks.")
 		@Config.Name("Search Time Budget")
 		@Config.RangeDouble(min = 0.1, max = 20.0)

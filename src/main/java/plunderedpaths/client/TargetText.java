@@ -21,7 +21,41 @@ public final class TargetText {
     private TargetText() {}
 
     public static String targeting(Target target) {
-        return I18n.format("plunderedpaths.compass.targeting", target.getDisplayName(), dimensionName(target.dim)) + debugCoords(target);
+        return I18n.format("plunderedpaths.compass.targeting", liveName(target), dimensionName(target.dim)) + debugCoords(target);
+    }
+
+    /** The target's name, marked if it currently resolves into the ancient lands (known only once resolved). */
+    public static String liveName(Target target) {
+        return name(target, LiveTargets.isAncient(target));
+    }
+
+    /** The target's name, followed by the ancient marker ("✦") if {@code ancient}. */
+    public static String name(Target target, boolean ancient) {
+        return ancient ? target.getDisplayName() + " " + I18n.format("plunderedpaths.ancient.marker") : target.getDisplayName();
+    }
+
+    /**
+     * The compass line under the selected target: {@code plunderedpaths.compass.<ancient|wilds>.<set>} for the
+     * world's flavour set. Empty without a set or key.
+     */
+    public static String compassFlavour(LiveTargets.Position live) {
+        if (live.flavour.isEmpty()) return "";
+        String key = "plunderedpaths.compass." + (live.ancient ? "ancient" : "wilds") + "." + live.flavour;
+        return I18n.hasKey(key) ? I18n.format(key) : "";
+    }
+
+    /**
+     * A lore line for a note, picked by its target from {@code plunderedpaths.coordinates.lore.<ancient|wilds>.<set>.0},
+     * {@code .1}, ... for the flavour set it was written with, so every note keeps its line. Empty without a set or lines.
+     */
+    public static String noteLore(Target target) {
+        if (target.flavour.isEmpty()) return "";
+        String prefix = "plunderedpaths.coordinates.lore." + (target.ancient ? "ancient" : "wilds") + "." + target.flavour + ".";
+        int count = 0;
+        while (I18n.hasKey(prefix + count)) count++;
+        if (count == 0) return "";
+        int pick = Math.floorMod(31 * (31 * target.id.hashCode() + target.x) + target.z, count);
+        return I18n.format(prefix + pick);
     }
 
     /**
