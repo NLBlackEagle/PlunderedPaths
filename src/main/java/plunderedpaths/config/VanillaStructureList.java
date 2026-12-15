@@ -5,7 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * {@code config/plunderedpaths/vanilla.txt}: the vanilla structure types Forgotten Coordinates can point to.
+ * {@code config/plunderedpaths/structures/vanilla.txt}: the vanilla structure types Forgotten Coordinates can point to.
  * Names are the ones {@code World.findNearestStructure} takes, which OTG also accepts.
  */
 public final class VanillaStructureList {
@@ -21,7 +21,7 @@ public final class VanillaStructureList {
 
     private VanillaStructureList() {}
 
-    public static void init(File configDir) {
+    public static void init(File folder) {
         Map<String, Boolean> defaults = new LinkedHashMap<>();
         defaults.put("Village", true);
         defaults.put("Temple", true);
@@ -32,7 +32,7 @@ public final class VanillaStructureList {
         defaults.put("EndCity", true);
         defaults.put("Mineshaft", false);
 
-        file = new ToggleListFile(new File(configDir, "vanilla.txt"), HEADER);
+        file = new ToggleListFile(new File(folder, "vanilla.txt"), HEADER);
         file.merge(defaults);
     }
 

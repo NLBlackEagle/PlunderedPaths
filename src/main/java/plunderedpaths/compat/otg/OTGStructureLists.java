@@ -30,7 +30,7 @@ import java.util.TreeMap;
 
 /**
  * Collects the BO3 and BO4 names that OTG biome configs can place, and lists them in
- * {@code config/plunderedpaths/bo3.txt} and {@code bo4.txt}.
+ * {@code config/plunderedpaths/structures/bo3.txt} and {@code bo4.txt}.
  * <p>
  * Only touch this class when OTG is loaded: it links against OTG classes.
  */
@@ -54,8 +54,8 @@ public class OTGStructureLists {
     private static OTGStructureLists instance;
 
     /** Creates the lists and starts listening for dimension loads. */
-    public static void init(File configDir) {
-        instance = new OTGStructureLists(configDir);
+    public static void init(File folder) {
+        instance = new OTGStructureLists(folder);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(instance);
     }
 
@@ -69,9 +69,9 @@ public class OTGStructureLists {
     /** OTG world names already scanned this session. */
     private final Set<String> scannedWorlds = new HashSet<>();
 
-    public OTGStructureLists(File configDir) {
-        this.bo3File = new ToggleListFile(new File(configDir, "bo3.txt"), BO3_HEADER);
-        this.bo4File = new ToggleListFile(new File(configDir, "bo4.txt"), BO4_HEADER);
+    public OTGStructureLists(File folder) {
+        this.bo3File = new ToggleListFile(new File(folder, "bo3.txt"), BO3_HEADER);
+        this.bo4File = new ToggleListFile(new File(folder, "bo4.txt"), BO4_HEADER);
     }
 
     public ToggleListFile getBo3File() {

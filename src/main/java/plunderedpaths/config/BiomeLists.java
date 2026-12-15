@@ -12,24 +12,25 @@ import plunderedpaths.PlunderedPaths;
 import plunderedpaths.compass.BiomeLookup;
 import plunderedpaths.compat.otg.OTGBiomeClassifier;
 
-import java.io.File;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 
 /**
- * {@code config/plunderedpaths/coordinates/<dimension>.txt}: per dimension, which biomes compasses record and
- * Forgotten Coordinates can point to.
+ * Per dimension ({@link ConfigFiles}): {@code recordable_biomes.txt}, which biomes compasses record and Forgotten
+ * Coordinates can point to, and {@code loot_biomes.txt}, how often loot notes point to each.
  * <p>
- * On OTG worlds the biomes are grouped in sections: parent, isle, river and border biomes. Other worlds list biomes
- * under "Other biomes" as they are first seen. Every biome defaults to true.
+ * On OTG worlds the biomes are grouped in sections: biomes, isle, river and border biomes. Other worlds list biomes
+ * under "Other biomes" as they are first seen. Every biome defaults to recordable; loot weight 10, isle, river and
+ * border biomes 0.
  * <p>
- * Which biome counts as which comes from the parent list ({@link ParentListFile},
- * {@code config/plunderedpaths/parents/<dimension>.txt}): a listed child records its parent, the nearest one on
+ * Which biome counts as which comes from the parent list ({@link ParentListFile}, {@code biome_parents.txt}): a
+ * listed child records its parent, the nearest one on
  * the biome map if it has several. OTG paints a border biome over the outer rim of its parent, so the nearest
  * listed parent is the biome the rim belongs to. The toggles here then decide whether that biome can be recorded.
  */
@@ -51,8 +52,9 @@ public final class BiomeLists {
     private static final int[] PARENT_SEARCH_RADII = {24, 96};
     private static final int RESOLVE_CACHE_SIZE = 512;
 
-    private static File folder;
-    private static File parentsFolder;
+    public static final int LOOT_WEIGHT = 10;
+    public static final int LOOT_WEIGHT_CHILD = 0;
+
     private static final Map<Integer, DimensionList> lists = new HashMap<>();
     /** "dim:childId:chunkX:chunkZ" -> resolved parent biome (null value: none found). */
     private static final Map<String, Biome> resolveCache = new LinkedHashMap<String, Biome>(RESOLVE_CACHE_SIZE, 0.75F, true) {
@@ -67,10 +69,12 @@ public final class BiomeLists {
     private static final class DimensionList {
         final ToggleListFile file;
         final ParentListFile parents;
+        final WeightListFile loot;
 
-        DimensionList(ToggleListFile file, ParentListFile parents) {
+        DimensionList(ToggleListFile file, ParentListFile parents, WeightListFile loot) {
             this.file = file;
             this.parents = parents;
+            this.loot = loot;
         }
     }
 
@@ -78,9 +82,8 @@ public final class BiomeLists {
         return true;
     }
 
-    public static void init(File configDir) {
-        folder = new File(configDir, "coordinates");
-        parentsFolder = new File(configDir, "parents");
+    public static int lootWeightFor(String section) {
+        return SECTION_PARENT.equals(section) || SECTION_OTHER.equals(section) ? LOOT_WEIGHT : LOOT_WEIGHT_CHILD;
     }
 
     /** Builds the lists of every world loaded right now. Call once the server has started. */
@@ -105,28 +108,42 @@ public final class BiomeLists {
         if (list != null) return list;
 
         String dimName = world.provider.getDimensionType().getName();
-        String fileName = dimName.replaceAll("[^A-Za-z0-9_.-]", "_") + ".txt";
-        ToggleListFile file = new ToggleListFile(new File(folder, fileName),
-                "Plundered Paths: biomes in dimension " + dimName + " (id " + dim + ").",
+        ToggleListFile file = new ToggleListFile(ConfigFiles.dimensionFile(world, ConfigFiles.RECORDABLE_BIOMES),
+                "Plundered Paths: which biomes in dimension " + dimName + " (id " + dim + ") can be recorded.",
                 "true = compasses and Forgotten Coordinates can record it, false = they can't (\"its location seems to be drifting\").",
-                "Biomes already recorded on a compass or note stay there.",
+                "Biomes already recorded on a compass or note stay there. Loot never points to a biome set to false.",
                 "New biomes are added automatically, values already in this file are never changed.",
-                "The sections only group the list for reading: on OTG worlds by how OTG places a biome (Biomes, isle,",
-                "river and border biomes). Which biome counts as which is set in ../parents/" + fileName + ": a listed",
-                "child records its parent. Biomes not known in advance are added under Other biomes when first seen.");
+                "The sections only group the list for reading: on OTG worlds by how OTG places a biome. Isle, river",
+                "and border biomes record as the biome they belong to, set in " + ConfigFiles.BIOME_PARENTS + ".",
+                "Biomes not known in advance are added under Other biomes when first seen. See ../README.txt.");
         file.setSectionOrder(SECTION_PARENT, SECTION_ISLE, SECTION_RIVER, SECTION_BORDER, SECTION_OTHER);
+        WeightListFile loot = new WeightListFile(ConfigFiles.dimensionFile(world, ConfigFiles.LOOT_BIOMES),
+                "Plundered Paths: how often Forgotten Coordinates found in loot in dimension " + dimName + " (id " + dim + ")",
+                "point to each biome, relative to the others: weight 20 is picked twice as often as weight 10, 0 = never.",
+                "Biomes set to false in " + ConfigFiles.RECORDABLE_BIOMES + " are never picked, whatever their weight.",
+                "New biomes are added automatically (biomes " + LOOT_WEIGHT + "; isle, river and border biomes "
+                        + LOOT_WEIGHT_CHILD + ", they record as their parent),",
+                "values already in this file are never changed. See ../README.txt.");
+        loot.setSectionOrder(SECTION_PARENT, SECTION_ISLE, SECTION_RIVER, SECTION_BORDER, SECTION_OTHER);
 
         Map<String, Set<String>> defaultChildren = Collections.emptyMap();
         if (BiomeLookup.isOTGWorld(world)) {
             OTGBiomeClassifier.Result result = OTGBiomeClassifier.classify(world);
             if (result != null) {
                 file.mergeSections(result.sections);
+                Map<String, Map<String, Integer>> weights = new LinkedHashMap<>();
+                for (Map.Entry<String, Map<String, Boolean>> section : result.sections.entrySet()) {
+                    Map<String, Integer> sectionWeights = new LinkedHashMap<>();
+                    for (String id : section.getValue().keySet()) sectionWeights.put(id, lootWeightFor(section.getKey()));
+                    weights.put(section.getKey(), sectionWeights);
+                }
+                loot.mergeSections(weights);
                 defaultChildren = result.children;
                 PlunderedPaths.LOGGER.info("Listed OTG biomes for dimension {} ({})", dimName, dim);
             }
         }
-        list = new DimensionList(file, new ParentListFile(new File(parentsFolder, fileName),
-                dimName + " (id " + dim + ")", defaultChildren));
+        list = new DimensionList(file, new ParentListFile(ConfigFiles.dimensionFile(world, ConfigFiles.BIOME_PARENTS),
+                dimName + " (id " + dim + ")", defaultChildren), loot);
         lists.put(dim, list);
         return list;
     }
@@ -141,6 +158,7 @@ public final class BiomeLists {
         String id = biome.getRegistryName().toString();
         DimensionList list = get(world);
         if (!list.file.contains(id)) list.file.getOrAdd(id, true, SECTION_OTHER);
+        if (!list.loot.contains(id)) list.loot.getOrAdd(id, LOOT_WEIGHT, SECTION_OTHER);
 
         Set<String> parents = list.parents.getParents(id);
         if (parents.isEmpty()) return list.file.isEnabled(id) ? biome : null;
@@ -165,6 +183,30 @@ public final class BiomeLists {
         }
         resolveCache.put(key, parent);
         return parent;
+    }
+
+    /**
+     * Picks a biome for a loot note by weight: biomes with a loot weight above 0 that are also recordable.
+     * @param exclude lower-cased registry names not to pick (tried already)
+     * @return the registry name, or null if no biome is left
+     */
+    public static String pickLootBiome(World world, Random random, Set<String> exclude) {
+        DimensionList list = get(world);
+        Map<String, Integer> candidates = new LinkedHashMap<>();
+        int total = 0;
+        for (Map.Entry<String, Integer> entry : list.loot.positiveWeights().entrySet()) {
+            String id = entry.getKey();
+            if (exclude.contains(id.toLowerCase(Locale.ROOT)) || !list.file.isEnabled(id)) continue;
+            candidates.put(id, entry.getValue());
+            total += entry.getValue();
+        }
+        if (total <= 0) return null;
+        int roll = random.nextInt(total);
+        for (Map.Entry<String, Integer> entry : candidates.entrySet()) {
+            roll -= entry.getValue();
+            if (roll < 0) return entry.getKey();
+        }
+        return null;
     }
 
     /** Whether the parent list makes {@code childId} count as {@code parentId}. */

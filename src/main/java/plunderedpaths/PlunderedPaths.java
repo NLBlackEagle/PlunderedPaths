@@ -15,6 +15,7 @@ import plunderedpaths.command.CommandPlunderedPaths;
 import plunderedpaths.compass.search.TargetResolver;
 import plunderedpaths.compat.otg.OTGStructureLists;
 import plunderedpaths.config.BiomeLists;
+import plunderedpaths.config.ConfigFiles;
 import plunderedpaths.config.VanillaStructureList;
 import plunderedpaths.handlers.ModRegistry;
 import plunderedpaths.network.PacketHandler;
@@ -47,9 +48,9 @@ public class PlunderedPaths {
         PacketHandler.init();
         PROXY.preInit();
 
-        VanillaStructureList.init(configDir);
-        BiomeLists.init(configDir);
-        if (isOTGLoaded()) OTGStructureLists.init(configDir);
+        ConfigFiles.init(configDir);
+        VanillaStructureList.init(ConfigFiles.structures());
+        if (isOTGLoaded()) OTGStructureLists.init(ConfigFiles.structures());
     }
 
     @Mod.EventHandler

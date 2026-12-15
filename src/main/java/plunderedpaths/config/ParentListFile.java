@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * {@code config/plunderedpaths/parents/<dimension>.txt}: which biomes count as another biome.
+ * {@code config/plunderedpaths/<dimension>/biome_parents.txt}: which biomes count as another biome.
  * Each line is {@code parent,child1,child2,...}; a child counts as its parent wherever it appears. A child may be
  * listed under several parents. Biomes not listed as a child count as themselves.
  * <p>
