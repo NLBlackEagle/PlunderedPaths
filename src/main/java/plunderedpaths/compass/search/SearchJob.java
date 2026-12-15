@@ -9,12 +9,32 @@ public abstract class SearchJob {
     private int resultX, resultZ;
     /** Set by a step that stopped to wait for work elsewhere (another thread): try again next tick. */
     protected boolean waiting;
+    /** Statistics for debug output: when the search was made, time spent in steps, tiles generated. */
+    private final long startNanos = System.nanoTime();
+    private long workNanos;
+    protected long tilesRead;
 
     /**
      * Does work until it finishes or {@code deadline} ({@link System#nanoTime}) passes.
      * @return true when finished (found or not)
      */
     public abstract boolean step(long deadline);
+
+    public void addWork(long nanos) {
+        workNanos += nanos;
+    }
+
+    public long getWorkNanos() {
+        return workNanos;
+    }
+
+    public long getElapsedNanos() {
+        return System.nanoTime() - startNanos;
+    }
+
+    public long getTilesRead() {
+        return tilesRead;
+    }
 
     /** Whether the last unfinished step stopped to wait rather than for lack of time. */
     public boolean isWaiting() {

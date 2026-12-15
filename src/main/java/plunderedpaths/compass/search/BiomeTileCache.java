@@ -2,6 +2,8 @@ package plunderedpaths.compass.search;
 
 import net.minecraft.world.World;
 import net.minecraft.world.biome.Biome;
+import plunderedpaths.compass.BiomeLookup;
+import plunderedpaths.compat.otg.OTGBiomeReader;
 
 import java.util.ArrayList;
 import java.util.BitSet;
@@ -12,8 +14,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The predicted biome map of one dimension, read from the world's biome provider in tiles of
- * {@link #TILE} x {@link #TILE} cells (one cell = 4x4 blocks), so nothing has to be generated.
+ * The predicted biome map of one dimension, read in tiles of {@link #TILE} x {@link #TILE} cells (one cell = 4x4
+ * blocks), so nothing has to be generated. OTG worlds are read straight from OTG's biome generator
+ * ({@link OTGBiomeReader}), other worlds from the world's biome provider. Large tiles keep the generator's per-call
+ * overhead (each layer computes a margin around the requested area) small.
  * <p>
  * Each tile's cells are kept in a bounded LRU; which biomes a tile contains is kept for every tile read, so a search
  * can skip tiles without the biome without reading them again. Server thread only (biome generation isn't
@@ -21,9 +25,10 @@ import java.util.Map;
  */
 public final class BiomeTileCache {
 
-    /** Tile size in cells: 32 cells = 128 blocks. */
-    public static final int TILE = 32;
-    private static final int MAX_TILES_WITH_CELLS = 4096;
+    /** Tile size in cells: 128 cells = 512 blocks. */
+    public static final int TILE = 128;
+    /** Tiles whose cells are kept: 32 KB each, so 8 MB. Must hold a whole heart window (4096 blocks = 81 tiles). */
+    private static final int MAX_TILES_WITH_CELLS = 256;
 
     private static final Map<Integer, BiomeTileCache> BY_DIMENSION = new HashMap<>();
 
@@ -40,9 +45,16 @@ public final class BiomeTileCache {
     };
     /** Tile key -> palette indices present in the tile. */
     private final Map<Long, BitSet> presence = new HashMap<>();
+    /** OTG worlds: reads OTG's generator directly; null for other worlds. */
+    private final OTGBiomeReader otgReader;
+    /** OTG biome id -> palette index + 1 (0 = not seen yet). */
+    private int[] otgPalette = new int[0];
+    /** Tiles generated so far, for search statistics. */
+    private long tilesRead;
 
     private BiomeTileCache(World world) {
         this.world = world;
+        this.otgReader = BiomeLookup.isOTGWorld(world) ? OTGBiomeReader.create(world) : null;
     }
 
     public static BiomeTileCache get(World world) {
@@ -65,6 +77,11 @@ public final class BiomeTileCache {
 
     public World getWorld() {
         return world;
+    }
+
+    /** Tiles generated since the cache was made. */
+    public long getTilesRead() {
+        return tilesRead;
     }
 
     /** The biome's palette index, adding it if needed. */
@@ -105,17 +122,36 @@ public final class BiomeTileCache {
         short[] tile = cells.get(key);
         if (tile != null) return tile;
 
-        Biome[] biomes = world.getBiomeProvider().getBiomesForGeneration(null, tileX * TILE, tileZ * TILE, TILE, TILE);
         tile = new short[TILE * TILE];
-        BitSet present = new BitSet();
-        for (int i = 0; i < tile.length; i++) {
-            int index = indexOf(biomes[i]);
-            tile[i] = (short) index;
-            present.set(index);
+        if (otgReader == null || !readOTG(tileX, tileZ, tile)) {
+            Biome[] biomes = world.getBiomeProvider().getBiomesForGeneration(null, tileX * TILE, tileZ * TILE, TILE, TILE);
+            for (int i = 0; i < tile.length; i++) tile[i] = (short) indexOf(biomes[i]);
         }
+        tilesRead++;
+        BitSet present = new BitSet();
+        for (short index : tile) present.set(index);
         cells.put(key, tile);
         presence.put(key, present);
         return tile;
+    }
+
+    /** Fills the tile from OTG's generator; false if an id has no biome (then the provider is used instead). */
+    private boolean readOTG(int tileX, int tileZ, short[] tile) {
+        int[] ids = otgReader.read(tileX * TILE, tileZ * TILE, TILE);
+        for (int i = 0; i < tile.length; i++) {
+            int id = ids[i];
+            if (id < 0) return false;
+            if (id >= otgPalette.length) otgPalette = java.util.Arrays.copyOf(otgPalette, Math.max(id + 1, otgPalette.length * 2));
+            int index = otgPalette[id] - 1;
+            if (index < 0) {
+                Biome biome = otgReader.biome(id);
+                if (biome == null) return false;
+                index = indexOf(biome);
+                otgPalette[id] = index + 1;
+            }
+            tile[i] = (short) index;
+        }
+        return true;
     }
 
     /** Palette index of the cell at cell coordinates (1:4 block scale). */

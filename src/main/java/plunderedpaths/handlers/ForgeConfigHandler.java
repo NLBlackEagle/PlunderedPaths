@@ -48,7 +48,9 @@ public class ForgeConfigHandler {
 		public String[] defaultTargets = {};
 
 		@Config.Comment("How far (in blocks) a compass searches for the nearest area of its target biome.\n" +
-				"Larger values find rare biomes from further away, but the first search in a new region takes longer.")
+				"Larger values find rare biomes from further away. They don't cost TPS (see Search Time Budget), only time:\n" +
+				"a biome that isn't within reach is searched for longer, growing with the radius squared. Areas searched once\n" +
+				"are remembered until the server stops, so later searches there are quick.")
 		@Config.Name("Biome Search Radius")
 		@Config.RangeInt(min = 256, max = 100000)
 		public int searchRadius = 4096;
@@ -82,7 +84,9 @@ public class ForgeConfigHandler {
 				"Underneath=dregora_underneath"
 		};
 
-		@Config.Comment("Milliseconds per server tick that compass searches may use. Searches continue on later ticks.")
+		@Config.Comment("Milliseconds per server tick that compass searches may use. Searches continue on later ticks.\n" +
+				"Higher values finish far searches sooner (5 to 10 makes them several times faster) but cost more TPS while\n" +
+				"a search runs; a tick is 50 ms in total. /plunderedpaths debug shows what each search costs.")
 		@Config.Name("Search Time Budget")
 		@Config.RangeDouble(min = 0.1, max = 20.0)
 		public double searchBudgetMs = 2.0;

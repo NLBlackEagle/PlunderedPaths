@@ -30,6 +30,8 @@ public class BiomeSearchJob extends SearchJob {
     private final String biomeId;
     private final int originX, originZ; // cells
     private final int maxRing;
+    /** Search radius in cells, squared: matches further away don't count. */
+    private final long radiusSq;
     private final int windowCells;
 
     private int target = -1;
@@ -55,12 +57,24 @@ public class BiomeSearchJob extends SearchJob {
         this.biomeId = biomeId;
         this.originX = blockX >> 2;
         this.originZ = blockZ >> 2;
-        this.maxRing = Math.max(1, radiusBlocks / (TILE * 4));
-        this.windowCells = Math.max(TILE, windowBlocks / 4);
+        int radiusCells = Math.max(1, radiusBlocks / 4);
+        // Ring r's tiles are at least (r - 1) tiles away, so this ring is the first entirely beyond the radius.
+        this.maxRing = (radiusCells + TILE - 1) / TILE + 1;
+        this.radiusSq = (long) radiusCells * radiusCells;
+        this.windowCells = Math.max(32, windowBlocks / 4);
     }
 
     @Override
     public boolean step(long deadline) {
+        long before = cache.getTilesRead();
+        try {
+            return run(deadline);
+        } finally {
+            tilesRead += cache.getTilesRead() - before;
+        }
+    }
+
+    private boolean run(long deadline) {
         waiting = false;
         if (target < 0) {
             Biome biome = ForgeRegistries.BIOMES.getValue(new ResourceLocation(biomeId));
@@ -141,6 +155,12 @@ public class BiomeSearchJob extends SearchJob {
                 int[] offset = ringOffset(ring, ringIndex);
                 int tileX = originTileX + offset[0];
                 int tileZ = originTileZ + offset[1];
+                // Skip tiles that lie wholly outside the radius circle or further than the best match so far.
+                long near = nearestDistSq(tileX, tileZ);
+                if (near > radiusSq || near >= bestDist) {
+                    ringIndex++;
+                    continue;
+                }
                 boolean wasKnown = cache.isKnown(tileX, tileZ);
                 if (cache.contains(tileX, tileZ, target)) checkTile(tileX, tileZ);
                 ringIndex++;
@@ -159,7 +179,7 @@ public class BiomeSearchJob extends SearchJob {
             long dx = tileX * TILE + i % TILE - originX;
             long dz = tileZ * TILE + i / TILE - originZ;
             long dist = dx * dx + dz * dz;
-            if (dist < bestDist) {
+            if (dist <= radiusSq && dist < bestDist) {
                 bestDist = dist;
                 bestX = tileX * TILE + i % TILE;
                 bestZ = tileZ * TILE + i / TILE;
@@ -192,6 +212,13 @@ public class BiomeSearchJob extends SearchJob {
         BiomeHearts.Area area = BiomeHearts.compute(cache, dim, biomeId, target, children, bestX, bestZ, windowCells);
         setResult(area.heartX * 4 + 2, area.heartZ * 4 + 2);
         return true;
+    }
+
+    /** Squared distance in cells from the origin to the tile's nearest cell. */
+    private long nearestDistSq(int tileX, int tileZ) {
+        long dx = Math.max(0, Math.max(tileX * TILE - originX, originX - (tileX * TILE + TILE - 1)));
+        long dz = Math.max(0, Math.max(tileZ * TILE - originZ, originZ - (tileZ * TILE + TILE - 1)));
+        return dx * dx + dz * dz;
     }
 
     /** The index-th tile of a ring around (0, 0): top row, right column, bottom row, left column. */

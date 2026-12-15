@@ -4,6 +4,8 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.EntityEquipmentSlot;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.text.TextComponentTranslation;
+import net.minecraft.util.text.TextFormatting;
 import net.minecraft.world.World;
 import net.minecraftforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.minecraftforge.event.world.WorldEvent;
@@ -14,6 +16,7 @@ import net.minecraftforge.fml.common.gameevent.PlayerEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 import plunderedpaths.PlunderedPaths;
 import plunderedpaths.compass.CompassTargets;
+import plunderedpaths.compass.DebugMode;
 import plunderedpaths.compass.FlavourSets;
 import plunderedpaths.compass.LiveTargets;
 import plunderedpaths.compass.Target;
@@ -211,12 +214,14 @@ public final class TargetResolver {
             if (state == null || state.generation != queued.generation) continue;
 
             boolean done;
+            long started = System.nanoTime();
             try {
                 done = queued.job.step(deadline);
             } catch (RuntimeException e) {
                 PlunderedPaths.LOGGER.error("Target search for {} failed", queued.key, e);
                 done = true;
             }
+            queued.job.addWork(System.nanoTime() - started);
             if (done) {
                 state.pending = false;
                 EntityPlayerMP player = FMLCommonHandler.instance().getMinecraftServerInstance().getPlayerList().getPlayerByUUID(queued.player);
@@ -225,6 +230,7 @@ public final class TargetResolver {
                     boolean ancient = job.isFound() && ImageHearts.isPainted(player.world, job.getResultX(), job.getResultZ());
                     PacketHandler.CHANNEL.sendTo(new MessageTargetPosition(queued.key, job.isFound(),
                             job.getResultX(), job.getResultZ(), ancient, FlavourSets.get(player.world)), player);
+                    if (DebugMode.isEnabled(player)) reportSearch(player, queued.key, job, state);
                 }
             } else if (queued.job.isWaiting()) {
                 waiting.add(queued);
@@ -233,6 +239,26 @@ public final class TargetResolver {
             }
         }
         QUEUE.addAll(waiting);
+    }
+
+    /** Debug mode: one chat line (and log line) per finished search, with its cost. */
+    private static void reportSearch(EntityPlayerMP player, String key, SearchJob job, Tracked state) {
+        String name = key.substring(key.lastIndexOf('|') + 1);
+        String work = String.format("%.1f", job.getWorkNanos() / 1.0E6);
+        String elapsed = String.format("%.1f", job.getElapsedNanos() / 1.0E9);
+        TextComponentTranslation text;
+        if (job.isFound()) {
+            long dx = job.getResultX() - state.originX;
+            long dz = job.getResultZ() - state.originZ;
+            text = new TextComponentTranslation("plunderedpaths.debug.search.found", name, job.getResultX(), job.getResultZ(),
+                    (long) Math.sqrt(dx * dx + dz * dz), job.getTilesRead(), work, elapsed);
+        } else {
+            text = new TextComponentTranslation("plunderedpaths.debug.search.not_found", name, job.getTilesRead(), work, elapsed);
+        }
+        text.getStyle().setColor(TextFormatting.GRAY);
+        player.sendMessage(text);
+        PlunderedPaths.LOGGER.info("Search for {} by {}: found={} at {}, {}; {} tiles, {} ms work over {} s", name,
+                player.getName(), job.isFound(), job.getResultX(), job.getResultZ(), job.getTilesRead(), work, elapsed);
     }
 
     @SubscribeEvent
