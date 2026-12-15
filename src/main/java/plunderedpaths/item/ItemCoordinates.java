@@ -1,5 +1,6 @@
 package plunderedpaths.item;
 
+import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.client.util.ITooltipFlag;
 import net.minecraft.creativetab.CreativeTabs;
@@ -102,6 +103,10 @@ public class ItemCoordinates extends Item {
             String lore = TargetText.noteLore(targets.get(0));
             if (!lore.isEmpty()) tooltip.add(TextFormatting.DARK_PURPLE + "" + TextFormatting.ITALIC + lore);
         }
-        tooltip.add(TextFormatting.DARK_GRAY + I18n.format("plunderedpaths.coordinates.write_hint"));
+        if (GuiScreen.isCtrlKeyDown()) {
+            tooltip.add(TextFormatting.DARK_GRAY + I18n.format("plunderedpaths.coordinates.write_hint"));
+        } else {
+            tooltip.add(TextFormatting.DARK_GRAY + I18n.format("plunderedpaths.coordinates.ctrl_hint"));
+        }
     }
 }

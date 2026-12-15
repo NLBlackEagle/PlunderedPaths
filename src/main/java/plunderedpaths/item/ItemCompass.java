@@ -95,13 +95,16 @@ public class ItemCompass extends Item {
             tooltip.add(TextFormatting.DARK_AQUA + "  " + I18n.format("plunderedpaths.compass.dimension_count", TargetText.dimensionName(entry.getKey()), entry.getValue()));
         }
 
+        // Shift: nearby locations. Ctrl: how to use it. Neither: how to see those, to keep the tooltip short.
         if (GuiScreen.isShiftKeyDown()) {
             addNearbyEntries(targets, selected < 0 ? 0 : selected, tooltip);
+        } else if (GuiScreen.isCtrlKeyDown()) {
+            tooltip.add(TextFormatting.DARK_GRAY + I18n.format("plunderedpaths.compass.scroll_hint"));
+            tooltip.add(TextFormatting.DARK_GRAY + I18n.format("plunderedpaths.compass.record_hint"));
         } else {
             tooltip.add(TextFormatting.DARK_GRAY + I18n.format("plunderedpaths.compass.shift_hint"));
+            tooltip.add(TextFormatting.DARK_GRAY + I18n.format("plunderedpaths.compass.ctrl_hint"));
         }
-        tooltip.add(TextFormatting.DARK_GRAY + I18n.format("plunderedpaths.compass.scroll_hint"));
-        tooltip.add(TextFormatting.DARK_GRAY + I18n.format("plunderedpaths.compass.record_hint"));
     }
 
     /** Up to {@link #NEARBY_ENTRIES} entries around the selected one, within its dimension. */
@@ -117,7 +120,6 @@ public class ItemCompass extends Item {
         int to = Math.min(last, from + NEARBY_ENTRIES - 1);
         from = Math.max(first, to - NEARBY_ENTRIES + 1);
 
-        tooltip.add(TextFormatting.DARK_AQUA + TargetText.dimensionName(dim) + ":");
         if (from > first) tooltip.add(TextFormatting.GRAY + "  ...");
         for (int i = from; i <= to; i++) {
             TextFormatting color = i == selected ? TextFormatting.YELLOW : TextFormatting.WHITE;
