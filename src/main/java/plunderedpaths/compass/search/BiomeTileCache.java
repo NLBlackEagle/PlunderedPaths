@@ -107,7 +107,8 @@ public final class BiomeTileCache {
         // What decides the predicted biome layout: if any of it changes, saved tile lists are wrong. The quick part
         // here, the OTG preset files (a few hundred ms to read) on the background thread.
         String base = world.getSeed() + "|" + world.provider.getDimensionType().getName() + "|"
-                + world.getWorldType().getName() + "|" + world.getBiomeProvider().getClass().getName() + "|";
+                + world.getWorldType().getName() + "|" + world.getBiomeProvider().getClass().getName() + "|"
+                + otgVersion() + "|";
         File settingsDir = PlunderedPaths.isOTGLoaded() && BiomeLookup.isOTGWorld(world)
                 ? OTGPresets.getSettingsDir(world) : null;
         String biomes = null;
@@ -124,6 +125,13 @@ public final class BiomeTileCache {
             String fingerprint = base + (otg != null ? otg : registryHash != null ? registryHash : "unknown");
             return read(saveFile, fingerprint, dim);
         });
+    }
+
+    /** OTG's version: an OTG update may generate differently with the same preset. Empty without OTG. */
+    private static String otgVersion() {
+        net.minecraftforge.fml.common.ModContainer otg = net.minecraftforge.fml.common.Loader.instance()
+                .getIndexedModList().get(PlunderedPaths.OTG_MODID);
+        return otg == null ? "" : otg.getVersion();
     }
 
     /** What was read in the background: the fingerprint, and the saved tiles if they match it. */
@@ -361,6 +369,18 @@ public final class BiomeTileCache {
     /** The lower-cased registry name at the index (or an identity key for unnamed biomes). */
     public String nameAt(int index) {
         return paletteNames.get(index);
+    }
+
+    /** Keys (tileX << 32 | tileZ) of every known tile that contains the biome. */
+    public long[] knownTilesWith(int paletteIndex) {
+        long[] keys = new long[16];
+        int count = 0;
+        for (Map.Entry<Long, BitSet> entry : presence.entrySet()) {
+            if (!entry.getValue().get(paletteIndex)) continue;
+            if (count == keys.length) keys = java.util.Arrays.copyOf(keys, count * 2);
+            keys[count++] = entry.getKey();
+        }
+        return java.util.Arrays.copyOf(keys, count);
     }
 
     /** Whether the tile's contents are known without generating it. */

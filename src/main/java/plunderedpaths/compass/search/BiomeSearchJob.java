@@ -14,12 +14,12 @@ import java.util.concurrent.Future;
  *     <li>Check whether the biome can exist here ({@link BiomeAvailability}): if not, stop at once. If it is painted on
  *     the world's painted map, its nearest painted spot is looked up there, at any distance, on a background thread.
  *     If it is only painted, that is the result.</li>
- *     <li>Ring search over tiles of the predicted biome map, nearest first, in three stages, each only if the one
- *     before found nothing: (1) the close radius, reading every tile; (2) the wide radius, only tiles whose contents
- *     are already known ({@link BiomeTileCache}, saved with the world): a remembered instance further away is accepted
- *     even if unread tiles might hold a closer one; (3) the wide radius, reading the unknown tiles. A stage ends when
- *     no closer cell is possible (also not closer than the nearest painted spot) or its radius is covered; the
- *     search ends at the time limit.</li>
+ *     <li>Ring search over tiles of the predicted biome map, nearest first: the close radius, then (only if nothing
+ *     was found there) on to the wide radius. Tiles whose contents are already known ({@link BiomeTileCache}, saved
+ *     with the world) cost nothing, only unknown ones are read. It ends when no closer cell is possible (also not
+ *     closer than the nearest painted spot) or the radius is covered, so it finds the truly nearest instance.</li>
+ *     <li>If the time limit is reached first: the nearest remembered instance beyond what was searched, if any is
+ *     closer than what was found so far (known tiles in the wide radius that contain the biome).</li>
  *     <li>If the nearest cell lies in an area computed before, its heart is known.</li>
  *     <li>If it lies on a painted map (OTG FromImage), the heart of the whole painted area comes from
  *     {@link ImageHearts}, computed on a background thread.</li>
@@ -35,8 +35,13 @@ public class BiomeSearchJob extends SearchJob {
     private final String biomeId;
     private final int originX, originZ; // cells
     private int maxRing;
-    /** Stage of the ring search: 0 close radius, 1 known tiles in the wide radius, 2 unknown tiles in it. */
+    /** Stage of the search: 0 close radius, 1 wide radius, 2 out of time: remembered tiles only. */
     private int stage = 0;
+    private boolean timedOut = false;
+    /** Stage 2: remembered tiles holding the biome, nearest first, as tile keys; and how far it got. */
+    private long[] fallbackTiles;
+    private int fallbackIndex;
+    private long bestBeforeFallback;
     private final int closeRadiusCells;
     private final int wideRadiusCells;
     /** Search radius in cells, squared: matches further away don't count. */
@@ -233,15 +238,47 @@ public class BiomeSearchJob extends SearchJob {
                 waiting = true; // the saved tiles are still being read: they may save a lot of reading
                 return false;
             }
+            if (stage == 2) return scanRemembered(deadline);
             if (!scanStage(deadline)) return false;
-            if (bestDist != Long.MAX_VALUE || "plunderedpaths.debug.search.time_limit".equals(noteKey)) {
-                if (stage == 1 && bestDist != Long.MAX_VALUE) noteKey = "plunderedpaths.debug.search.from_cache";
-                return true;
+            if (timedOut) {
+                // Out of time: the nearest remembered instance beyond what was searched, if closer than any found.
+                noteKey = "plunderedpaths.debug.search.time_limit";
+                stage = 2;
+                radiusSq = (long) wideRadiusCells * wideRadiusCells;
+                fallbackTiles = cache.knownTilesWith(target);
+                sortByDistance(fallbackTiles);
+                bestBeforeFallback = bestDist;
+                continue;
             }
-            if (stage == 2 || wideRadiusCells <= closeRadiusCells) return true;
-            stage++;
+            if (bestDist != Long.MAX_VALUE || stage == 1 || wideRadiusCells <= closeRadiusCells) return true;
+            stage = 1;
             setRadius(wideRadiusCells);
         }
+    }
+
+    /** Checks remembered tiles holding the biome, nearest first, until none can be closer than the best. */
+    private boolean scanRemembered(long deadline) {
+        while (fallbackIndex < fallbackTiles.length) {
+            long key = fallbackTiles[fallbackIndex];
+            int tileX = (int) (key >> 32);
+            int tileZ = (int) key;
+            long near = nearestDistSq(tileX, tileZ);
+            if (near > radiusSq || near >= Math.min(bestDist, paintedDist)) break;
+            checkTile(tileX, tileZ);
+            fallbackIndex++;
+            if (System.nanoTime() > deadline) return false;
+        }
+        if (bestDist < bestBeforeFallback) noteKey = "plunderedpaths.debug.search.from_cache";
+        return true;
+    }
+
+    private void sortByDistance(long[] keys) {
+        long[][] withDist = new long[keys.length][];
+        for (int i = 0; i < keys.length; i++) {
+            withDist[i] = new long[]{nearestDistSq((int) (keys[i] >> 32), (int) keys[i]), keys[i]};
+        }
+        java.util.Arrays.sort(withDist, (a, b) -> Long.compare(a[0], b[0]));
+        for (int i = 0; i < keys.length; i++) keys[i] = withDist[i][1];
     }
 
     private boolean scanStage(long deadline) {
@@ -249,8 +286,8 @@ public class BiomeSearchJob extends SearchJob {
         int originTileZ = Math.floorDiv(originZ, TILE);
         while (ring <= maxRing) {
             if (getElapsedNanos() > timeLimitNanos) {
-                // Keep what was found so far; the tiles read stay cached, so the next search gets further.
-                noteKey = "plunderedpaths.debug.search.time_limit";
+                // The tiles read stay cached (and saved), so the next search gets further.
+                timedOut = true;
                 return true;
             }
             if (paintedDist == Long.MAX_VALUE) {
@@ -275,11 +312,6 @@ public class BiomeSearchJob extends SearchJob {
                     continue;
                 }
                 boolean wasKnown = cache.isKnown(tileX, tileZ);
-                // Stage 1 only uses tiles already known, stage 2 only reads the ones that aren't (stage 1 had the rest).
-                if (stage == 1 && !wasKnown || stage == 2 && wasKnown) {
-                    ringIndex++;
-                    continue;
-                }
                 boolean checked = cache.contains(tileX, tileZ, target);
                 if (checked) checkTile(tileX, tileZ);
                 ringIndex++;
