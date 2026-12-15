@@ -153,32 +153,77 @@ public final class ImageHearts {
      * @return the area to come, or null if the map isn't ready or the cell isn't painted with that biome
      */
     public static Future<Area> request(World world, String biomeId, int cellX, int cellZ) {
-        int dim = world.provider.getDimension();
         ImageMap map = getMap(world);
         if (map == null) return null;
         int target = map.getId(biomeId);
         if (target == ImageMap.UNPAINTED || map.getCell(cellX, cellZ) != target) return null;
+        boolean[] children = children(world, map, target, biomeId);
+        int dim = world.provider.getDimension();
+        int startSession = session;
+        return EXECUTOR.submit(() -> areaAt(dim, biomeId, map, target, children, cellX, cellZ, startSession));
+    }
 
+    /** The nearest painted spot of a biome: the nearest painted cell and the heart of its area. */
+    public static final class Nearest {
+        public final int cellX, cellZ;
+        public final Area area;
+
+        Nearest(int cellX, int cellZ, Area area) {
+            this.cellX = cellX;
+            this.cellZ = cellZ;
+            this.area = area;
+        }
+    }
+
+    /**
+     * Starts finding the biome's nearest painted cell to the given cell, anywhere on the map, and its area, on the
+     * background thread. Server thread. The future gives null if the biome isn't painted.
+     * @return null if the map isn't ready
+     */
+    public static Future<Nearest> requestNearest(World world, String biomeId, int cellX, int cellZ) {
+        ImageMap map = getMap(world);
+        if (map == null) return null;
+        int target = map.getId(biomeId);
+        if (!map.isPaintedAnywhere(target)) return CompletableFuture.completedFuture(null);
+        boolean[] children = children(world, map, target, biomeId);
+        int dim = world.provider.getDimension();
+        int startSession = session;
+        return EXECUTOR.submit(() -> {
+            int[] pixel = map.nearestPixel(target, cellX - map.offsetX, cellZ - map.offsetZ);
+            if (pixel == null) return null;
+            int x = pixel[0] + map.offsetX;
+            int z = pixel[1] + map.offsetZ;
+            return new Nearest(x, z, areaAt(dim, biomeId, map, target, children, x, z, startSession));
+        });
+    }
+
+    /** Whether the biome is painted anywhere on the dimension's map; false if there is none or it isn't read yet. */
+    public static boolean isPaintedAnywhere(World world, String biomeId) {
+        ImageMap map = getMap(world);
+        return map != null && map.isPaintedAnywhere(map.getId(biomeId));
+    }
+
+    /** Which biome ids count as part of the target's areas. Server thread (reads the parent list). */
+    private static boolean[] children(World world, ImageMap map, int target, String biomeId) {
         boolean[] children = new boolean[map.idCount()];
         for (int id = 0; id < children.length; id++) {
             String name = map.getName(id);
             if (name != null && id != target) children[id] = BiomeLists.isChildOf(world, name, biomeId);
         }
+        return children;
+    }
 
-        String key = key(dim, biomeId);
-        int startSession = session;
-        int startX = cellX - map.offsetX;
-        int startZ = cellZ - map.offsetZ;
-        return EXECUTOR.submit(() -> {
-            Area cached = findCached(dim, biomeId, cellX, cellZ);
-            if (cached != null) return cached;
-            long start = System.currentTimeMillis();
-            Area area = compute(map, target, children, startX, startZ);
-            PlunderedPaths.LOGGER.debug("Painted area of {} at {}, {}: heart at {}, {} in {} ms", biomeId,
-                    cellX * 4, cellZ * 4, area.heartX * 4 + 2, area.heartZ * 4 + 2, System.currentTimeMillis() - start);
-            if (session == startSession) AREAS.computeIfAbsent(key, k -> new CopyOnWriteArrayList<>()).add(area);
-            return area;
-        });
+    /** The cached area holding the cell, or a newly computed (and cached) one. Background thread. */
+    private static Area areaAt(int dim, String biomeId, ImageMap map, int target, boolean[] children,
+                               int cellX, int cellZ, int startSession) {
+        Area cached = findCached(dim, biomeId, cellX, cellZ);
+        if (cached != null) return cached;
+        long start = System.currentTimeMillis();
+        Area area = compute(map, target, children, cellX - map.offsetX, cellZ - map.offsetZ);
+        PlunderedPaths.LOGGER.debug("Painted area of {} at {}, {}: heart at {}, {} in {} ms", biomeId,
+                cellX * 4, cellZ * 4, area.heartX * 4 + 2, area.heartZ * 4 + 2, System.currentTimeMillis() - start);
+        if (session == startSession) AREAS.computeIfAbsent(key(dim, biomeId), k -> new CopyOnWriteArrayList<>()).add(area);
+        return area;
     }
 
     /** Forget everything: the next server may be another save. */

@@ -42,6 +42,18 @@ public final class OTGBiomeReader {
         return generator.getBiomesUnZoomed(buffer, cellX, cellZ, size, size, OutputType.DEFAULT_FOR_WORLD);
     }
 
+    /** The world's OTG biome with this registry name (case ignored), virtual ones included, or null. */
+    public static Biome findBiome(World world, String registryName) {
+        ForgeWorld otgWorld = ((ForgeEngine) OTG.getEngine()).getWorld(world);
+        if (otgWorld == null) return null;
+        for (LocalBiome biome : otgWorld.getConfigs().getBiomeArrayByOTGId()) {
+            if (!(biome instanceof ForgeBiome)) continue;
+            Biome handle = ((ForgeBiome) biome).getHandle();
+            if (handle.getRegistryName() != null && handle.getRegistryName().toString().equalsIgnoreCase(registryName)) return handle;
+        }
+        return null;
+    }
+
     /** The Minecraft biome of an OTG biome id, or null. */
     public Biome biome(int id) {
         LocalBiome biome = world.getBiomeByOTGIdOrNull(id);

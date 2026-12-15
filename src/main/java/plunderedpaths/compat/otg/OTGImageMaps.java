@@ -106,10 +106,13 @@ public final class OTGImageMaps {
 
         long start = System.currentTimeMillis();
         ImageMap.Builder builder = new ImageMap.Builder(offsetX, offsetZ, width, height, names);
-        short[][] band = new short[chunksX][];
+        // One band of chunks at a time, buffers reused: reading a large map creates next to no garbage, so it doesn't
+        // cause garbage collection pauses on the server thread.
+        short[][] band = new short[chunksX][CHUNK_SIZE * CHUNK_SIZE];
+        byte[] bytes = new byte[CHUNK_SIZE * CHUNK_SIZE * 2];
         short[] row = new short[width];
         for (int cz = 0; cz < chunksZ; cz++) {
-            for (int cx = 0; cx < chunksX; cx++) band[cx] = readChunk(cacheDir.resolve(Integer.toString(cz * chunksX + cx)));
+            for (int cx = 0; cx < chunksX; cx++) readChunk(cacheDir.resolve(Integer.toString(cz * chunksX + cx)), bytes, band[cx]);
             int rows = Math.min(CHUNK_SIZE, height - (cz << CHUNK_SHIFT));
             for (int z0 = 0; z0 < rows; z0++) {
                 for (int x = 0; x < width; x++) row[x] = band[x >> CHUNK_SHIFT][(z0 << CHUNK_SHIFT) | (x & CHUNK_MASK)];
@@ -122,12 +125,12 @@ public final class OTGImageMaps {
         return map;
     }
 
-    private static short[] readChunk(Path file) throws IOException {
-        short[] data = new short[CHUNK_SIZE * CHUNK_SIZE];
-        try (DataInputStream in = new DataInputStream(new BufferedInputStream(new GZIPInputStream(Files.newInputStream(file))))) {
-            for (int i = 0; i < data.length; i++) data[i] = in.readShort();
+    /** Reads one chunk file (gzipped big-endian shorts) into {@code into}, using {@code bytes} as buffer. */
+    private static void readChunk(Path file, byte[] bytes, short[] into) throws IOException {
+        try (DataInputStream in = new DataInputStream(new GZIPInputStream(Files.newInputStream(file), 1 << 16))) {
+            in.readFully(bytes);
         }
-        return data;
+        for (int i = 0; i < into.length; i++) into[i] = (short) ((bytes[2 * i] << 8) | (bytes[2 * i + 1] & 0xFF));
     }
 
     /**

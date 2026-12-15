@@ -13,6 +13,8 @@ public abstract class SearchJob {
     private final long startNanos = System.nanoTime();
     private long workNanos;
     protected long tilesRead;
+    /** Lang key explaining the outcome for debug output (time limit reached, ...), or null. */
+    protected String noteKey;
 
     /**
      * Does work until it finishes or {@code deadline} ({@link System#nanoTime}) passes.
@@ -34,6 +36,10 @@ public abstract class SearchJob {
 
     public long getTilesRead() {
         return tilesRead;
+    }
+
+    public String getNoteKey() {
+        return noteKey;
     }
 
     /** Whether the last unfinished step stopped to wait rather than for lack of time. */

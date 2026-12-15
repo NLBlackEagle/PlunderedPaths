@@ -24,6 +24,8 @@ public final class ImageMap {
     private final short[] runValue;
     /** Biome id -> registry name, or null. */
     private final String[] names;
+    /** Biome id -> painted anywhere on the map. */
+    private final boolean[] painted;
 
     private ImageMap(int offsetX, int offsetZ, int width, int height, int[] rowStart, char[] runX, short[] runValue, String[] names) {
         this.offsetX = offsetX;
@@ -34,6 +36,55 @@ public final class ImageMap {
         this.runX = runX;
         this.runValue = runValue;
         this.names = names;
+        this.painted = new boolean[names.length];
+        for (short value : runValue) if (value >= 0 && value < painted.length) painted[value] = true;
+    }
+
+    /** Whether the biome id is painted anywhere on the map. */
+    public boolean isPaintedAnywhere(int id) {
+        return id >= 0 && id < painted.length && painted[id];
+    }
+
+    /**
+     * The pixel painted with the biome id nearest to pixel (px, pz), which may lie outside the image, as {x, z};
+     * null if the biome isn't painted. Rows are scanned outward from pz and the scan stops once no row can be closer,
+     * so a nearby match is found quickly; the whole map takes some milliseconds. Any thread.
+     */
+    public int[] nearestPixel(int id, int px, int pz) {
+        if (!isPaintedAnywhere(id)) return null;
+        long best = Long.MAX_VALUE;
+        int bestX = 0, bestZ = 0;
+        int startZ = Math.max(0, Math.min(height - 1, pz));
+        for (int d = 0; ; d++) {
+            int up = startZ - d;
+            int down = startZ + d;
+            if (up < 0 && down >= height) break;
+            long dzUp = up >= 0 ? Math.abs((long) pz - up) : Long.MAX_VALUE;
+            long dzDown = down < height ? Math.abs((long) pz - down) : Long.MAX_VALUE;
+            long nearer = Math.min(dzUp, dzDown);
+            if (nearer != Long.MAX_VALUE && nearer * nearer >= best) break;
+            for (int pass = 0; pass < (d == 0 ? 1 : 2); pass++) {
+                int z = pass == 0 ? up : down;
+                if (z < 0 || z >= height) continue;
+                long dz = Math.abs((long) pz - z);
+                if (dz * dz >= best) continue;
+                int end = rowStart[z + 1];
+                for (int r = rowStart[z]; r < end; r++) {
+                    if (runValue[r] != id) continue;
+                    int from = runX[r];
+                    int to = (r + 1 < end ? runX[r + 1] : width) - 1;
+                    int x = Math.max(from, Math.min(to, px));
+                    long dx = (long) x - px;
+                    long dist = dx * dx + dz * dz;
+                    if (dist < best) {
+                        best = dist;
+                        bestX = x;
+                        bestZ = z;
+                    }
+                }
+            }
+        }
+        return best == Long.MAX_VALUE ? null : new int[]{bestX, bestZ};
     }
 
     /** Whether the cell lies on a painted pixel. */
@@ -99,8 +150,8 @@ public final class ImageMap {
         private final int offsetX, offsetZ, width, height;
         private final String[] names;
         private final int[] rowStart;
-        private char[] runX = new char[1 << 16];
-        private short[] runValue = new short[1 << 16];
+        private char[] runX = new char[1 << 20];
+        private short[] runValue = new short[1 << 20];
         private int runs = 0;
         private int rows = 0;
 

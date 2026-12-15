@@ -190,8 +190,8 @@ public final class TargetResolver {
 
     private static SearchJob createJob(World world, Target target, int x, int z) {
         if (Target.KIND_BIOME.equals(target.kind)) {
-            return new BiomeSearchJob(world, target.id, x, z,
-                    ForgeConfigHandler.server.searchRadius, ForgeConfigHandler.server.heartWindow);
+            return new BiomeSearchJob(world, target.id, x, z, ForgeConfigHandler.server.searchRadius,
+                    ForgeConfigHandler.server.heartWindow, ForgeConfigHandler.server.searchTimeLimitSeconds);
         }
         if (Target.KIND_STRUCTURE.equals(target.kind)) {
             return new StructureSearchJob(world, target.id, x, z);
@@ -255,10 +255,15 @@ public final class TargetResolver {
         } else {
             text = new TextComponentTranslation("plunderedpaths.debug.search.not_found", name, job.getTilesRead(), work, elapsed);
         }
+        if (job.getNoteKey() != null) {
+            text.appendText(" ");
+            text.appendSibling(new TextComponentTranslation(job.getNoteKey()));
+        }
         text.getStyle().setColor(TextFormatting.GRAY);
         player.sendMessage(text);
-        PlunderedPaths.LOGGER.info("Search for {} by {}: found={} at {}, {}; {} tiles, {} ms work over {} s", name,
-                player.getName(), job.isFound(), job.getResultX(), job.getResultZ(), job.getTilesRead(), work, elapsed);
+        PlunderedPaths.LOGGER.info("Search for {} by {}: found={} at {}, {}; {} tiles, {} ms work over {} s{}", name,
+                player.getName(), job.isFound(), job.getResultX(), job.getResultZ(), job.getTilesRead(), work, elapsed,
+                job.getNoteKey() == null ? "" : " (" + job.getNoteKey() + ")");
     }
 
     @SubscribeEvent
@@ -278,6 +283,7 @@ public final class TargetResolver {
         int dim = event.getWorld().provider.getDimension();
         BiomeTileCache.forget(dim);
         BiomeHearts.forget(dim);
+        BiomeAvailability.forget(dim);
     }
 
     public static void clear() {
@@ -286,5 +292,6 @@ public final class TargetResolver {
         BiomeTileCache.clear();
         BiomeHearts.clear();
         ImageHearts.clear();
+        BiomeAvailability.clear();
     }
 }

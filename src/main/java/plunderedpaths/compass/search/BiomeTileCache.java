@@ -8,9 +8,9 @@ import plunderedpaths.compat.otg.OTGBiomeReader;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.HashMap;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -33,9 +33,15 @@ public final class BiomeTileCache {
     private static final Map<Integer, BiomeTileCache> BY_DIMENSION = new HashMap<>();
 
     private final World world;
-    /** Biome -> palette index. Identity: OTG biomes are distinct objects, registry names may be missing. */
-    private final Map<Biome, Integer> paletteIndex = new IdentityHashMap<>();
+    /**
+     * Biome key -> palette index. Keyed by registry name, not by object: OTG's virtual biomes (ReplaceToBiomeName) are
+     * patched into Forge's registry by reflection, so the registry may hold a different object, or none, for the name
+     * the generator's biome carries. Biomes without a registry name are keyed by identity.
+     */
+    private final Map<String, Integer> paletteIndex = new HashMap<>();
+    /** Palette index -> biome, null for a name looked up before any cell held it. */
     private final List<Biome> palette = new ArrayList<>();
+    private final List<String> paletteNames = new ArrayList<>();
     /** Tile key -> cells as palette indices, row by row (z then x). */
     private final Map<Long, short[]> cells = new LinkedHashMap<Long, short[]>(256, 0.75F, true) {
         @Override
@@ -86,10 +92,31 @@ public final class BiomeTileCache {
 
     /** The biome's palette index, adding it if needed. */
     public int indexOf(Biome biome) {
-        Integer index = paletteIndex.get(biome);
-        if (index != null) return index;
+        String key = biome.getRegistryName() != null ? biome.getRegistryName().toString().toLowerCase(Locale.ROOT)
+                : "#" + System.identityHashCode(biome);
+        Integer index = paletteIndex.get(key);
+        if (index != null) {
+            if (palette.get(index) == null) palette.set(index, biome);
+            return index;
+        }
+        return add(key, biome);
+    }
+
+    /**
+     * The palette index of the biome with this registry name (case ignored), adding an empty slot if no cell held it
+     * yet: cells read later with that biome get the same index. Works for OTG virtual biomes, which Forge's
+     * registry may not return.
+     */
+    public int indexOf(String registryName) {
+        String key = registryName.toLowerCase(Locale.ROOT);
+        Integer index = paletteIndex.get(key);
+        return index != null ? index : add(key, null);
+    }
+
+    private int add(String key, Biome biome) {
         palette.add(biome);
-        paletteIndex.put(biome, palette.size() - 1);
+        paletteNames.add(key);
+        paletteIndex.put(key, palette.size() - 1);
         return palette.size() - 1;
     }
 
@@ -97,8 +124,14 @@ public final class BiomeTileCache {
         return palette.size();
     }
 
+    /** The biome at the index, or null if only its name is known so far. */
     public Biome biomeAt(int index) {
         return palette.get(index);
+    }
+
+    /** The lower-cased registry name at the index (or an identity key for unnamed biomes). */
+    public String nameAt(int index) {
+        return paletteNames.get(index);
     }
 
     /** Whether the tile's contents are known without generating it. */

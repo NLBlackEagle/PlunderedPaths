@@ -53,7 +53,15 @@ public class ForgeConfigHandler {
 				"are remembered until the server stops, so later searches there are quick.")
 		@Config.Name("Biome Search Radius")
 		@Config.RangeInt(min = 256, max = 100000)
-		public int searchRadius = 4096;
+		public int searchRadius = 50000;
+
+		@Config.Comment("Longest time (in seconds) one compass search for a biome may run before it stops with the nearest\n" +
+				"match found so far, or none. Areas it read stay remembered, so the next search (after moving, a teleport or\n" +
+				"a target change) gets through them quickly and reaches further. Biomes painted on an OTG FromImage map are\n" +
+				"found on the map directly, at any distance, and biomes that can't generate in a world aren't searched at all.")
+		@Config.Name("Biome Search Time Limit")
+		@Config.RangeInt(min = 5, max = 3600)
+		public int searchTimeLimitSeconds = 60;
 
 		@Config.Comment("Size (in blocks) of the square read around a found biome to locate its heart, the point furthest\n" +
 				"from its edges. Biomes larger than this point to the deepest point of the part that was read.")

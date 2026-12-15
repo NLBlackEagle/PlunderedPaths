@@ -2,6 +2,9 @@ package plunderedpaths.compass;
 
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
+import plunderedpaths.compat.otg.OTGBiomeReader;
+import net.minecraftforge.fml.common.registry.ForgeRegistries;
+import net.minecraft.util.ResourceLocation;
 import net.minecraft.world.biome.Biome;
 import plunderedpaths.PlunderedPaths;
 
@@ -30,6 +33,19 @@ public final class BiomeLookup {
     }
 
     /** Checked by class name so this works without OTG installed. */
+    /**
+     * The biome with this registry name: asked from the OTG world first, since OTG's virtual biomes
+     * (ReplaceToBiomeName) are patched into Forge's registry by reflection and may be missing there or be another
+     * object; then Forge's registry. Null if unknown. {@code world} may be null (registry only).
+     */
+    public static Biome byName(World world, String registryName) {
+        if (world != null && isOTGWorld(world)) {
+            Biome biome = OTGBiomeReader.findBiome(world, registryName);
+            if (biome != null) return biome;
+        }
+        return ForgeRegistries.BIOMES.getValue(new ResourceLocation(registryName));
+    }
+
     public static boolean isOTGWorld(World world) {
         return PlunderedPaths.isOTGLoaded() && world.getBiomeProvider().getClass().getName().startsWith("com.pg85.otg.");
     }

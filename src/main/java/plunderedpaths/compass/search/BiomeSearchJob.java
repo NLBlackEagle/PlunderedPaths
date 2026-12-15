@@ -1,9 +1,6 @@
 package plunderedpaths.compass.search;
 
-import net.minecraft.util.ResourceLocation;
 import net.minecraft.world.World;
-import net.minecraft.world.biome.Biome;
-import net.minecraftforge.fml.common.registry.ForgeRegistries;
 import plunderedpaths.PlunderedPaths;
 import plunderedpaths.config.BiomeLists;
 
@@ -14,7 +11,11 @@ import java.util.concurrent.Future;
 /**
  * Finds the nearest area of a biome around a position and its heart.
  * <ol>
- *     <li>Ring search over tiles of the predicted biome map, nearest first, until no closer cell is possible.</li>
+ *     <li>Check whether the biome can exist here ({@link BiomeAvailability}): if not, stop at once. If it is painted on
+ *     the world's painted map, its nearest painted spot is looked up there, at any distance, on a background thread.
+ *     If it is only painted, that is the result.</li>
+ *     <li>Ring search over tiles of the predicted biome map, nearest first, until no closer cell is possible (also not
+ *     closer than the nearest painted spot), the radius is covered, or the time limit is reached.</li>
  *     <li>If the nearest cell lies in an area computed before, its heart is known.</li>
  *     <li>If it lies on a painted map (OTG FromImage), the heart of the whole painted area comes from
  *     {@link ImageHearts}, computed on a background thread.</li>
@@ -47,11 +48,22 @@ public class BiomeSearchJob extends SearchJob {
     /** The painted area around the nearest cell, when that cell lies on a FromImage map. */
     private Future<ImageHearts.Area> imageArea;
 
+    /** Whether the availability check ran. */
+    private boolean checked = false;
+    /** The nearest painted spot anywhere on the painted map, if the biome is painted; null otherwise. */
+    private Future<ImageHearts.Nearest> painted;
+    /** Squared distance in cells to the nearest painted spot, once known. */
+    private long paintedDist = Long.MAX_VALUE;
+    /** Whether the result between ring search and painted spot is decided. */
+    private boolean chosen = false;
+    private final long timeLimitNanos;
+
     /**
      * @param radiusBlocks how far to search
      * @param windowBlocks size of the heart window
      */
-    public BiomeSearchJob(World world, String biomeId, int blockX, int blockZ, int radiusBlocks, int windowBlocks) {
+    public BiomeSearchJob(World world, String biomeId, int blockX, int blockZ, int radiusBlocks, int windowBlocks,
+                          int timeLimitSeconds) {
         this.cache = BiomeTileCache.get(world);
         this.dim = world.provider.getDimension();
         this.biomeId = biomeId;
@@ -62,6 +74,7 @@ public class BiomeSearchJob extends SearchJob {
         this.maxRing = (radiusCells + TILE - 1) / TILE + 1;
         this.radiusSq = (long) radiusCells * radiusCells;
         this.windowCells = Math.max(32, windowBlocks / 4);
+        this.timeLimitNanos = timeLimitSeconds * 1_000_000_000L;
     }
 
     @Override
@@ -77,13 +90,25 @@ public class BiomeSearchJob extends SearchJob {
     private boolean run(long deadline) {
         waiting = false;
         if (target < 0) {
-            Biome biome = ForgeRegistries.BIOMES.getValue(new ResourceLocation(biomeId));
-            if (biome == null) return true;
-            target = cache.indexOf(biome);
+            // By name, not through Forge's registry: OTG's virtual biomes may be missing there or be another object.
+            target = cache.indexOf(biomeId);
         }
+        if (!checked && !check()) return false;
         if (scanning) {
             if (!scan(deadline)) return false;
             scanning = false;
+        }
+        if (!chosen) {
+            if (painted != null && !painted.isDone()) {
+                waiting = true;
+                return false;
+            }
+            chosen = true;
+            ImageHearts.Nearest nearest = paintedResult();
+            if (nearest != null && distSq(nearest.cellX, nearest.cellZ) < bestDist) {
+                setResult(nearest.area.heartX * 4 + 2, nearest.area.heartZ * 4 + 2);
+                return true;
+            }
             if (bestDist == Long.MAX_VALUE) return true; // not within range
         }
         if (!imageChecked) {
@@ -97,6 +122,50 @@ public class BiomeSearchJob extends SearchJob {
         }
         if (imageArea != null) return awaitImageArea();
         return heart(deadline);
+    }
+
+    /**
+     * The availability check: stops searches for biomes that can't exist here, starts the painted-map lookup and
+     * skips the ring search for biomes that are only painted.
+     * @return false while the painted map is still being read
+     */
+    private boolean check() {
+        World world = cache.getWorld();
+        ImageHearts.MapState state = ImageHearts.getState(world);
+        if (state == ImageHearts.MapState.LOADING) {
+            waiting = true;
+            return false;
+        }
+        checked = true;
+        BiomeAvailability.Kind kind = BiomeAvailability.get(world, biomeId);
+        if (kind == BiomeAvailability.Kind.NONE) {
+            noteKey = "plunderedpaths.debug.search.not_generated";
+            scanning = false;
+            return true;
+        }
+        if (state == ImageHearts.MapState.READY) painted = ImageHearts.requestNearest(world, biomeId, originX, originZ);
+        if (kind == BiomeAvailability.Kind.PAINTED_ONLY) {
+            noteKey = "plunderedpaths.debug.search.painted_only";
+            scanning = false;
+        }
+        return true;
+    }
+
+    /** The nearest painted spot, if the lookup finished with one. */
+    private ImageHearts.Nearest paintedResult() {
+        if (painted == null || !painted.isDone()) return null;
+        try {
+            return painted.get();
+        } catch (Exception e) {
+            PlunderedPaths.LOGGER.error("Looking up painted areas of {} failed", biomeId, e);
+            return null;
+        }
+    }
+
+    private long distSq(int cellX, int cellZ) {
+        long dx = cellX - originX;
+        long dz = cellZ - originZ;
+        return dx * dx + dz * dz;
     }
 
     /**
@@ -145,10 +214,20 @@ public class BiomeSearchJob extends SearchJob {
         int originTileX = Math.floorDiv(originX, TILE);
         int originTileZ = Math.floorDiv(originZ, TILE);
         while (ring <= maxRing) {
+            if (getElapsedNanos() > timeLimitNanos) {
+                // Keep what was found so far; the tiles read stay cached, so the next search gets further.
+                noteKey = "plunderedpaths.debug.search.time_limit";
+                return true;
+            }
+            if (paintedDist == Long.MAX_VALUE) {
+                ImageHearts.Nearest nearest = paintedResult();
+                if (nearest != null) paintedDist = distSq(nearest.cellX, nearest.cellZ);
+            }
+            long cap = Math.min(bestDist, paintedDist);
             // Cells in this ring are at least (ring - 1) tiles away: stop once that can't beat the best.
-            if (bestDist != Long.MAX_VALUE) {
+            if (cap != Long.MAX_VALUE) {
                 long minDist = (long) Math.max(0, ring - 1) * TILE;
-                if (minDist * minDist > bestDist) return true;
+                if (minDist * minDist > cap) return true;
             }
             int count = ring == 0 ? 1 : ring * 8;
             while (ringIndex < count) {
@@ -157,7 +236,7 @@ public class BiomeSearchJob extends SearchJob {
                 int tileZ = originTileZ + offset[1];
                 // Skip tiles that lie wholly outside the radius circle or further than the best match so far.
                 long near = nearestDistSq(tileX, tileZ);
-                if (near > radiusSq || near >= bestDist) {
+                if (near > radiusSq || near >= cap) {
                     ringIndex++;
                     continue;
                 }
@@ -204,10 +283,7 @@ public class BiomeSearchJob extends SearchJob {
         BitSet children = new BitSet();
         World world = cache.getWorld();
         for (int i = 0; i < cache.paletteSize(); i++) {
-            Biome biome = cache.biomeAt(i);
-            if (biome.getRegistryName() != null && BiomeLists.isChildOf(world, biome.getRegistryName().toString(), biomeId)) {
-                children.set(i);
-            }
+            if (i != target && BiomeLists.isChildOf(world, cache.nameAt(i), biomeId)) children.set(i);
         }
         BiomeHearts.Area area = BiomeHearts.compute(cache, dim, biomeId, target, children, bestX, bestZ, windowCells);
         setResult(area.heartX * 4 + 2, area.heartZ * 4 + 2);

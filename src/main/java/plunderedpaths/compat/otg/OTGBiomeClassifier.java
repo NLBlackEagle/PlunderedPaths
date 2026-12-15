@@ -33,6 +33,12 @@ public final class OTGBiomeClassifier {
         public final Map<String, Map<String, Boolean>> sections = new LinkedHashMap<>();
         /** Parent registry name -> registry names of the isle, river and border biomes that can sit in it, sorted. */
         public final Map<String, Set<String>> children = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        /**
+         * Lower-cased registry names of the biomes OTG generates outside a painted map (biome groups, isles, rivers,
+         * borders; FillEmpty: only the fill biome), or null if unknown (ImageMode Repeat/Mirror). Painted biomes are
+         * not included: the painted map itself says which those are.
+         */
+        public Set<String> generated;
     }
 
     private OTGBiomeClassifier() {}
@@ -102,6 +108,22 @@ public final class OTGBiomeClassifier {
             add(result, BiomeLists.SECTION_BORDER, name, ids, placed);
             BiomeConfig config = configs.get(name);
             if (config != null) addParents(result, name, config.biomeIsBorder, ids);
+        }
+
+        Set<String> generated = new HashSet<>();
+        for (String name : placed) {
+            String id = ids.get(name);
+            if (id != null) generated.add(id.toLowerCase(java.util.Locale.ROOT));
+        }
+        result.generated = generated;
+        if (worldConfig.biomeMode == OTG.getBiomeModeManager().FROM_IMAGE) {
+            if (worldConfig.imageMode == WorldConfig.ImageMode.FillEmpty) {
+                // Outside the image only the fill biome; unknown if it isn't one of this world's biomes.
+                String fill = ids.get(worldConfig.imageFillBiome);
+                result.generated = fill == null ? null : new HashSet<>(java.util.Collections.singleton(fill.toLowerCase(java.util.Locale.ROOT)));
+            } else if (worldConfig.imageMode != WorldConfig.ImageMode.ContinueNormal) {
+                result.generated = null; // Repeat/Mirror: the image tiles the world, not covered by our image search
+            }
         }
 
         // FromImage: the image can place any loaded biome (and with ImageMode ContinueNormal, groups, isles,

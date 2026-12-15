@@ -1,12 +1,10 @@
 package plunderedpaths.config;
 
-import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.biome.Biome;
 import net.minecraftforge.common.DimensionManager;
-import net.minecraftforge.fml.common.registry.ForgeRegistries;
 import net.minecraftforge.event.world.WorldEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
@@ -152,7 +150,7 @@ public final class BiomeLists {
         if (enabled.isEmpty()) return null;
         if (enabled.size() == 1) {
             // One enabled parent (e.g. a border biome with a single BiomeIsBorder entry): no need to look around.
-            Biome parent = ForgeRegistries.BIOMES.getValue(new ResourceLocation(enabled.iterator().next()));
+            Biome parent = BiomeLookup.byName(world, enabled.iterator().next());
             if (parent != null) return parent;
         }
 

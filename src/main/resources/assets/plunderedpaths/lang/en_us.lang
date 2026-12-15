@@ -48,6 +48,9 @@ plunderedpaths.debug.coords=[%s, %s]
 plunderedpaths.debug.coords_recorded=[recorded at %s, %s]
 plunderedpaths.debug.not_found=[none within range]
 plunderedpaths.debug.search.found=Search for %s: found at %s, %s (%s blocks), %s tiles read, %s ms work over %s s
+plunderedpaths.debug.search.not_generated=(does not generate in this world)
+plunderedpaths.debug.search.painted_only=(painted only: found on the painted map)
+plunderedpaths.debug.search.time_limit=(search time limit reached)
 plunderedpaths.debug.search.not_found=Search for %s: none within range, %s tiles read, %s ms work over %s s
 
 commands.plunderedpaths.usage=/plunderedpaths debug [on|off]  or  /plunderedpaths addtarget structure <name>

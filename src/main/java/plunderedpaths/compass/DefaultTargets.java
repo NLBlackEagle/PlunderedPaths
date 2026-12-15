@@ -3,9 +3,9 @@ package plunderedpaths.compass;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.util.ResourceLocation;
 import net.minecraft.world.biome.Biome;
-import net.minecraftforge.fml.common.registry.ForgeRegistries;
+import net.minecraftforge.common.DimensionManager;
+import net.minecraft.world.World;
 import plunderedpaths.PlunderedPaths;
 import plunderedpaths.compass.search.TargetResolver;
 import plunderedpaths.handlers.ForgeConfigHandler;
@@ -60,7 +60,8 @@ public final class DefaultTargets {
         int z = (int) Math.floor(player.posZ);
 
         if (Target.KIND_BIOME.equals(kind)) {
-            Biome biome = ForgeRegistries.BIOMES.getValue(new ResourceLocation(id));
+            World world = DimensionManager.getWorld(dim);
+            Biome biome = BiomeLookup.byName(world != null ? world : player.world, id);
             if (biome == null) return invalid(entry, "unknown biome");
             return new Target(Target.KIND_BIOME, biome.getRegistryName().toString(), BiomeLookup.getName(biome), dim, x, z);
         }
