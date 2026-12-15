@@ -7,12 +7,19 @@ public abstract class SearchJob {
 
     private boolean found;
     private int resultX, resultZ;
+    /** Set by a step that stopped to wait for work elsewhere (another thread): try again next tick. */
+    protected boolean waiting;
 
     /**
      * Does work until it finishes or {@code deadline} ({@link System#nanoTime}) passes.
      * @return true when finished (found or not)
      */
     public abstract boolean step(long deadline);
+
+    /** Whether the last unfinished step stopped to wait rather than for lack of time. */
+    public boolean isWaiting() {
+        return waiting;
+    }
 
     protected final void setResult(int x, int z) {
         found = true;

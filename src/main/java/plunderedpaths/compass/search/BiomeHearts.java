@@ -22,7 +22,7 @@ import java.util.Map;
 public final class BiomeHearts {
 
     /** Child cells a path may cross in a row: 6 cells = 24 blocks. */
-    private static final int MAX_CHILD_RUN = 6;
+    static final int MAX_CHILD_RUN = 6;
     private static final int MAX_AREAS_PER_BIOME = 64;
     private static final int OUTSIDE = Integer.MAX_VALUE;
 

@@ -4,15 +4,20 @@ import net.minecraft.util.ResourceLocation;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.Biome;
 import net.minecraftforge.fml.common.registry.ForgeRegistries;
+import plunderedpaths.PlunderedPaths;
 import plunderedpaths.config.BiomeLists;
 
 import java.util.BitSet;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Future;
 
 /**
  * Finds the nearest area of a biome around a position and its heart.
  * <ol>
  *     <li>Ring search over tiles of the predicted biome map, nearest first, until no closer cell is possible.</li>
  *     <li>If the nearest cell lies in an area computed before, its heart is known.</li>
+ *     <li>If it lies on a painted map (OTG FromImage), the heart of the whole painted area comes from
+ *     {@link ImageHearts}, computed on a background thread.</li>
  *     <li>Otherwise read every tile of the heart window (spread over ticks), then compute the heart.</li>
  * </ol>
  */
@@ -36,6 +41,10 @@ public class BiomeSearchJob extends SearchJob {
     private boolean scanning = true;
     private int windowTile = 0;
 
+    private boolean imageChecked = false;
+    /** The painted area around the nearest cell, when that cell lies on a FromImage map. */
+    private Future<ImageHearts.Area> imageArea;
+
     /**
      * @param radiusBlocks how far to search
      * @param windowBlocks size of the heart window
@@ -52,6 +61,7 @@ public class BiomeSearchJob extends SearchJob {
 
     @Override
     public boolean step(long deadline) {
+        waiting = false;
         if (target < 0) {
             Biome biome = ForgeRegistries.BIOMES.getValue(new ResourceLocation(biomeId));
             if (biome == null) return true;
@@ -61,14 +71,59 @@ public class BiomeSearchJob extends SearchJob {
             if (!scan(deadline)) return false;
             scanning = false;
             if (bestDist == Long.MAX_VALUE) return true; // not within range
-
+        }
+        if (!imageChecked) {
+            if (!checkImage()) return false;
+            if (imageArea != null) return awaitImageArea();
             BiomeHearts.Area cached = BiomeHearts.findCached(dim, biomeId, bestX, bestZ);
             if (cached != null) {
                 setResult(cached.heartX * 4 + 2, cached.heartZ * 4 + 2);
                 return true;
             }
         }
+        if (imageArea != null) return awaitImageArea();
         return heart(deadline);
+    }
+
+    /**
+     * Whether the nearest cell lies in a painted area: then its heart comes from {@link ImageHearts}.
+     * @return false while the painted map is still being read
+     */
+    private boolean checkImage() {
+        World world = cache.getWorld();
+        ImageHearts.MapState state = ImageHearts.getState(world);
+        if (state == ImageHearts.MapState.LOADING) {
+            waiting = true;
+            return false;
+        }
+        imageChecked = true;
+        if (state != ImageHearts.MapState.READY) return true;
+
+        ImageHearts.Area cached = ImageHearts.findCached(dim, biomeId, bestX, bestZ);
+        if (cached != null) {
+            setResult(cached.heartX * 4 + 2, cached.heartZ * 4 + 2);
+            imageArea = CompletableFuture.completedFuture(cached);
+            return true;
+        }
+        // Null when the cell isn't painted (outside the image, or painted with another biome than predicted).
+        imageArea = ImageHearts.request(world, biomeId, bestX, bestZ);
+        return true;
+    }
+
+    /** @return true when the painted area is computed (or failed) */
+    private boolean awaitImageArea() {
+        if (!imageArea.isDone()) {
+            waiting = true;
+            return false;
+        }
+        waiting = false;
+        try {
+            ImageHearts.Area area = imageArea.get();
+            setResult(area.heartX * 4 + 2, area.heartZ * 4 + 2);
+        } catch (Exception e) {
+            PlunderedPaths.LOGGER.error("Computing the painted area of {} failed", biomeId, e);
+        }
+        return true;
     }
 
     /** @return true when the scan is finished */

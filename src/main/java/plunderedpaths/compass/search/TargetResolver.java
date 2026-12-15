@@ -22,7 +22,9 @@ import plunderedpaths.network.MessageTargetPosition;
 import plunderedpaths.network.PacketHandler;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -197,7 +199,9 @@ public final class TargetResolver {
     public static void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || QUEUE.isEmpty()) return;
         long deadline = System.nanoTime() + (long) (ForgeConfigHandler.server.searchBudgetMs * 1_000_000L);
-        // A job only stops unfinished when the deadline has passed, so this ends with the budget.
+        // A job stops unfinished when the deadline has passed or when it waits for another thread; waiting jobs sit
+        // out the rest of this tick, so this ends with the budget or when only waiting jobs are left.
+        List<Queued> waiting = new ArrayList<>();
         while (!QUEUE.isEmpty() && System.nanoTime() < deadline) {
             Queued queued = QUEUE.poll();
             PlayerState owner = PLAYERS.get(queued.player);
@@ -219,10 +223,13 @@ public final class TargetResolver {
                     PacketHandler.CHANNEL.sendTo(new MessageTargetPosition(queued.key, queued.job.isFound(),
                             queued.job.getResultX(), queued.job.getResultZ()), player);
                 }
+            } else if (queued.job.isWaiting()) {
+                waiting.add(queued);
             } else {
                 QUEUE.add(queued); // take turns with other searches
             }
         }
+        QUEUE.addAll(waiting);
     }
 
     @SubscribeEvent
@@ -249,5 +256,6 @@ public final class TargetResolver {
         QUEUE.clear();
         BiomeTileCache.clear();
         BiomeHearts.clear();
+        ImageHearts.clear();
     }
 }
