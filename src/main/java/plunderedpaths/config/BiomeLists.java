@@ -36,7 +36,8 @@ import java.util.Set;
 @Mod.EventBusSubscriber(modid = PlunderedPaths.MODID)
 public final class BiomeLists {
 
-    public static final String SECTION_PARENT = "Parent biomes";
+    /** Normal biomes: not isle, river or border biomes. Named "Parent biomes" before 2026-12-15 (files migrate). */
+    public static final String SECTION_PARENT = "Biomes";
     public static final String SECTION_ISLE = "Isle biomes";
     public static final String SECTION_RIVER = "River biomes";
     public static final String SECTION_BORDER = "Border biomes";
@@ -106,12 +107,13 @@ public final class BiomeLists {
         String dimName = world.provider.getDimensionType().getName();
         String fileName = dimName.replaceAll("[^A-Za-z0-9_.-]", "_") + ".txt";
         ToggleListFile file = new ToggleListFile(new File(folder, fileName),
-                "Plundered Paths: biomes in dimension " + dimName + " (id " + dim + ") that compasses record",
-                "and Forgotten Coordinates can point to. true = enabled, false = disabled.",
+                "Plundered Paths: biomes in dimension " + dimName + " (id " + dim + ").",
+                "true = compasses and Forgotten Coordinates can record it, false = they can't (\"its location seems to be drifting\").",
+                "Biomes already recorded on a compass or note stay there.",
                 "New biomes are added automatically, values already in this file are never changed.",
-                "On OTG worlds biomes are grouped: parent biomes (biome groups), isle biomes, river biomes and border biomes.",
-                "Which biome counts as which is set in ../parents/" + fileName + ": a listed child records its parent.",
-                "Biomes not known in advance are added under Other biomes when first seen.");
+                "The sections only group the list for reading: on OTG worlds by how OTG places a biome (Biomes, isle,",
+                "river and border biomes). Which biome counts as which is set in ../parents/" + fileName + ": a listed",
+                "child records its parent. Biomes not known in advance are added under Other biomes when first seen.");
         file.setSectionOrder(SECTION_PARENT, SECTION_ISLE, SECTION_RIVER, SECTION_BORDER, SECTION_OTHER);
 
         Map<String, Set<String>> defaultChildren = Collections.emptyMap();
