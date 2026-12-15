@@ -49,6 +49,7 @@ public class PlunderedPaths {
         PROXY.preInit();
 
         ConfigFiles.init(configDir);
+        plunderedpaths.loot.LootNotes.init();
         VanillaStructureList.init(ConfigFiles.structures());
         if (isOTGLoaded()) OTGStructureLists.init(ConfigFiles.structures());
     }
@@ -73,6 +74,8 @@ public class PlunderedPaths {
     public void serverStopped(FMLServerStoppedEvent event) {
         BiomeLists.clear();
         TargetResolver.clear();
+        plunderedpaths.loot.LootNotes.clear();
+        plunderedpaths.loot.Exploration.clear();
     }
 
     public static boolean isOTGLoaded() {

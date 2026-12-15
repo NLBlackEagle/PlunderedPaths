@@ -29,6 +29,44 @@ public class ForgeConfigHandler {
 				"minecraft:chests/woodland_mansion;0.20"
 		};
 
+		@Config.Comment("Closest (in blocks) a Forgotten Coordinates note found in loot can point to, from where it was found.")
+		@Config.Name("Loot Note Min Distance")
+		@Config.RangeInt(min = 0, max = 100000)
+		public int lootMinDistance = 2048;
+
+		@Config.Comment("Furthest (in blocks) a Forgotten Coordinates note found in loot can point to, from where it was found.\n" +
+				"Each entry of a note is the biome at a random spot between the min and max distance (isle, river and border\n" +
+				"biomes count as their parent; loot_biomes.txt decides which biomes can be picked). Compasses then lead to\n" +
+				"the nearest area of that biome.")
+		@Config.Name("Loot Note Max Distance")
+		@Config.RangeInt(min = 64, max = 100000)
+		public int lootMaxDistance = 8192;
+
+		@Config.Comment("How often a loot note picks a new random spot when somebody has already been near the spot it picked\n" +
+				"(within the same 512x512 region), so notes lead to places nobody has been yet. Works in pre-generated worlds.\n" +
+				"0 = always take the first spot. After the last try the spot is used anyway.")
+		@Config.Name("Loot Note Attempts")
+		@Config.RangeInt(min = 0, max = 50)
+		public int lootAttempts = 5;
+
+		@Config.Comment("The more a player has explored, the more entries the loot notes they find can hold: one more possible\n" +
+				"entry for every this many regions (512x512 blocks, as in region files) the player has been near, over all\n" +
+				"dimensions, each added with the Loot Note Extra Entry Chance. 200 regions is about the area of a circle\n" +
+				"with a radius of 4096 blocks.")
+		@Config.Name("Loot Note Explored Regions Per Entry")
+		@Config.RangeInt(min = 1, max = 100000)
+		public int lootExploredRegionsPerEntry = 200;
+
+		@Config.Comment("Most entries one loot note can hold.")
+		@Config.Name("Loot Note Max Entries")
+		@Config.RangeInt(min = 1, max = 16)
+		public int lootMaxEntries = 4;
+
+		@Config.Comment("Chance (0.0 to 1.0) of each possible extra entry on a loot note.")
+		@Config.Name("Loot Note Extra Entry Chance")
+		@Config.RangeDouble(min = 0.0, max = 1.0)
+		public double lootExtraEntryChance = 0.5;
+
 		@Config.Comment("How compasses record biomes.\n" +
 				"MANUAL: right-click while holding the compass records the biome you are in.\n" +
 				"AUTOMATIC: every compass in your inventory records each new biome you enter. Right-click still works.")

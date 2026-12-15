@@ -41,13 +41,23 @@ public class OTGStructureLists {
             "Generated from the biome configs of every loaded OTG world. New names are added automatically,",
             "values already in this file are never changed. true = enabled, false = disabled.",
             "BO3s from CustomStructure(...) default to true. BO3s only found in CustomObject(...) default to false,",
-            "because CustomObject(...) also places trees and small decorations: enable the ones that are structures."
+            "because CustomObject(...) also places trees and small decorations: enable the ones that are structures.",
+            "Accuracy: BO3s may be inaccurate.",
+            "- CustomStructure(...) BO3s: the spot OTG picks is known in advance, but OTG can still refuse it when the",
+            "  chunk generates (terrain, height, source blocks), so the note is uncertain until someone gets there.",
+            "  OTG doesn't use CustomStructure(...) in BO4 worlds (IsOTGPlus: true).",
+            "- CustomObject(...) BO3s: can't be predicted. The note points to an area of a biome that can hold it, and",
+            "  sharpens to a real one once one has generated there."
     };
 
     private static final String[] BO4_HEADER = {
             "Plundered Paths: OTG BO4 structures that Forgotten Coordinates can point to.",
             "Generated from the biome configs of every loaded OTG world. New names are added automatically,",
-            "values already in this file are never changed. true = enabled, false = disabled."
+            "values already in this file are never changed. true = enabled, false = disabled.",
+            "Accuracy: BO4s are always inaccurate at first. OTG decides where a BO4 goes only shortly before the",
+            "chunks around it generate, depending on what was placed before, so where one will be isn't known in",
+            "advance. The note points to an area of a biome that can hold it, and sharpens to a real one once one has",
+            "been placed there."
     };
 
     private static Field customObjectNamesField;

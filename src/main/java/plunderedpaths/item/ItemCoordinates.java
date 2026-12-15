@@ -4,7 +4,9 @@ import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.client.util.ITooltipFlag;
 import net.minecraft.creativetab.CreativeTabs;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ActionResult;
@@ -26,6 +28,7 @@ import plunderedpaths.compass.CompassTargets;
 import plunderedpaths.compass.FlavourSets;
 import plunderedpaths.compass.Target;
 import plunderedpaths.compass.search.ImageHearts;
+import plunderedpaths.loot.LootNotes;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -47,14 +50,24 @@ public class ItemCoordinates extends Item {
                 (stack, world, entity) -> isBlank(stack) ? 0.0F : 1.0F);
     }
 
+    /** Blank: no targets and not a loot note still being written. */
     public static boolean isBlank(ItemStack stack) {
-        return CompassTargets.getTargetCount(stack) == 0;
+        return CompassTargets.getTargetCount(stack) == 0 && !LootNotes.isPending(stack);
+    }
+
+    /** A loot note is written once a player holds it ({@link LootNotes}). */
+    @Override
+    public void onUpdate(ItemStack stack, World world, Entity entity, int slot, boolean selected) {
+        if (!world.isRemote && entity instanceof EntityPlayerMP && LootNotes.isPending(stack)) {
+            LootNotes.update(stack, (EntityPlayerMP) entity);
+        }
     }
 
     /** Right-click: add the biome the player stands in to the note. From a stack, one note is split off and written. */
     @Override
     public ActionResult<ItemStack> onItemRightClick(World world, EntityPlayer player, EnumHand hand) {
         ItemStack stack = player.getHeldItem(hand);
+        if (LootNotes.isPending(stack)) return new ActionResult<>(EnumActionResult.PASS, stack);
         if (world.isRemote) return new ActionResult<>(EnumActionResult.SUCCESS, stack);
 
         Target target = BiomeRecorder.currentBiome(player);
@@ -90,6 +103,10 @@ public class ItemCoordinates extends Item {
     @Override
     @SideOnly(Side.CLIENT)
     public void addInformation(ItemStack stack, @Nullable World world, List<String> tooltip, ITooltipFlag flag) {
+        if (LootNotes.isPending(stack)) {
+            tooltip.add(TextFormatting.GRAY + "" + TextFormatting.ITALIC + I18n.format("plunderedpaths.coordinates.pending"));
+            return;
+        }
         List<Target> targets = CompassTargets.getTargets(stack);
         if (targets.isEmpty()) {
             tooltip.add(TextFormatting.GRAY + I18n.format("plunderedpaths.coordinates.blank"));

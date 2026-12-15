@@ -12,13 +12,13 @@ import java.nio.file.Files;
 /**
  * Where the mod's list files live, in {@code config/plunderedpaths}:
  * <pre>
- * README.txt                      what every file is for, rewritten on every start
- * &lt;dimension&gt;/recordable_biomes.txt  {@link BiomeLists}
- * &lt;dimension&gt;/biome_parents.txt      {@link ParentListFile}
- * &lt;dimension&gt;/loot_biomes.txt        {@link BiomeLists}, loot weights
+ * README.txt                             what every file is for, rewritten on every start
+ * biomes/&lt;dimension&gt;/recordable_biomes.txt  {@link BiomeLists}
+ * biomes/&lt;dimension&gt;/biome_parents.txt      {@link ParentListFile}
+ * biomes/&lt;dimension&gt;/loot_biomes.txt        {@link BiomeLists}, loot weights
  * structures/vanilla.txt, bo3.txt, bo4.txt
  * </pre>
- * Moves files from the layout before 2026-12-15 ({@code coordinates/<dim>.txt}, {@code parents/<dim>.txt},
+ * Moves files from earlier layouts ({@code coordinates/<dim>.txt}, {@code parents/<dim>.txt}, {@code <dim>/*.txt},
  * structure lists in the root) to their new place on start.
  */
 public final class ConfigFiles {
@@ -41,13 +41,17 @@ public final class ConfigFiles {
         return new File(root, "structures");
     }
 
+    public static File biomes() {
+        return new File(root, "biomes");
+    }
+
     /** The dimension's folder name: its dimension type name, made safe for file names. */
     public static String dimensionFolderName(World world) {
         return world.provider.getDimensionType().getName().replaceAll("[^A-Za-z0-9_.-]", "_");
     }
 
     public static File dimensionFile(World world, String fileName) {
-        return new File(new File(root, dimensionFolderName(world)), fileName);
+        return new File(new File(biomes(), dimensionFolderName(world)), fileName);
     }
 
     private static void migrate() {
@@ -56,6 +60,23 @@ public final class ConfigFiles {
         }
         migrateDimensionFolder("coordinates", RECORDABLE_BIOMES);
         migrateDimensionFolder("parents", BIOME_PARENTS);
+        // Dimension folders straight in the root (briefly the layout on 2026-12-15).
+        File[] folders = root.listFiles(File::isDirectory);
+        if (folders == null) return;
+        for (File folder : folders) {
+            if (folder.getName().equals("biomes") || folder.getName().equals("structures")) continue;
+            boolean moved = false;
+            for (String name : new String[]{RECORDABLE_BIOMES, BIOME_PARENTS, LOOT_BIOMES}) {
+                File file = new File(folder, name);
+                if (!file.isFile()) continue;
+                move(file, new File(new File(biomes(), folder.getName()), name));
+                moved = true;
+            }
+            String[] left = folder.list();
+            if (moved && left != null && left.length == 0 && !folder.delete()) {
+                PlunderedPaths.LOGGER.warn("Could not remove the empty old folder {}", folder);
+            }
+        }
     }
 
     /** Moves {@code old/<dim>.txt} to {@code <dim>/<fileName>} and removes the old folder once empty. */
@@ -65,7 +86,7 @@ public final class ConfigFiles {
         if (files == null) return;
         for (File file : files) {
             String dim = file.getName().substring(0, file.getName().length() - 4);
-            move(file, new File(new File(root, dim), fileName));
+            move(file, new File(new File(biomes(), dim), fileName));
         }
         String[] left = folder.list();
         if (left != null && left.length == 0 && !folder.delete()) {
@@ -99,8 +120,8 @@ public final class ConfigFiles {
             "values already in a file are never changed. Edit the values freely. Delete a file to generate it again",
             "with the defaults.",
             "",
-            "One folder per dimension (named after the dimension, created once it is first loaded)",
-            "-------------------------------------------------------------------------------",
+            "biomes/<dimension>/ (one folder per dimension, named after it, created once it is first loaded)",
+            "-----------------------------------------------------------------------------------------",
             "recordable_biomes.txt",
             "    Which biomes compasses and Forgotten Coordinates can record.",
             "    true = can be recorded, false = can't (\"its location seems to be drifting\").",
@@ -113,8 +134,9 @@ public final class ConfigFiles {
             "    Only generated when missing, so removed lines stay removed.",
             "",
             "loot_biomes.txt",
-            "    How often a Forgotten Coordinates note found in loot points to a biome, relative to the others.",
-            "    A biome with weight 20 is picked twice as often as one with weight 10; 0 = never.",
+            "    Which biomes Forgotten Coordinates notes found in loot can point to. A note lands on random spots near",
+            "    where it was found (Loot Note Min/Max Distance in plunderedpaths.cfg), so biomes covering more ground",
+            "    come up more often. 0 = never; weight 20 comes up twice as often as weight 10 on as much ground.",
             "    Defaults: 10 for biomes, 0 for isle, river and border biomes (they record as their parent).",
             "    Which chests hold notes is set with Coordinate Loot Tables in plunderedpaths.cfg.",
             "",
@@ -128,6 +150,8 @@ public final class ConfigFiles {
             "bo3.txt       OTG BO3 structures (only with OTG), from the biome configs of every loaded OTG world",
             "bo4.txt       OTG BO4 structures (only with OTG)",
             "    true = Forgotten Coordinates can point to it, false = they can't. These apply to every dimension.",
+            "    Vanilla structures are found exactly. OTG structures often can't be: BO4s are never known before",
+            "    they generate, BO3s only sometimes. Their files explain how notes point to them instead.",
     };
 
     private static void writeReadme() {

@@ -19,6 +19,7 @@ plunderedpaths.compass.scroll_hint=Shift + scroll: change target, Ctrl + scroll:
 plunderedpaths.coordinates.blank=Blank
 plunderedpaths.coordinates.write_hint=Right-click: note down the biome you are in
 plunderedpaths.coordinates.shift_hint=Hold Shift for info
+plunderedpaths.coordinates.pending=The ink is still drying...
 plunderedpaths.coordinates.written=You note down %s.
 plunderedpaths.coordinates.already_written=You already noted down %s.
 plunderedpaths.coordinates.not_writable=You fail to note down %s, its location seems to be drifting.

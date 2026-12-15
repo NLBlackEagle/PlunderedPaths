@@ -18,7 +18,6 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Random;
 import java.util.Set;
 
 /**
@@ -115,15 +114,17 @@ public final class BiomeLists {
                 "New biomes are added automatically, values already in this file are never changed.",
                 "The sections only group the list for reading: on OTG worlds by how OTG places a biome. Isle, river",
                 "and border biomes record as the biome they belong to, set in " + ConfigFiles.BIOME_PARENTS + ".",
-                "Biomes not known in advance are added under Other biomes when first seen. See ../README.txt.");
+                "Biomes not known in advance are added under Other biomes when first seen. See ../../README.txt.");
         file.setSectionOrder(SECTION_PARENT, SECTION_ISLE, SECTION_RIVER, SECTION_BORDER, SECTION_OTHER);
         WeightListFile loot = new WeightListFile(ConfigFiles.dimensionFile(world, ConfigFiles.LOOT_BIOMES),
-                "Plundered Paths: how often Forgotten Coordinates found in loot in dimension " + dimName + " (id " + dim + ")",
-                "point to each biome, relative to the others: weight 20 is picked twice as often as weight 10, 0 = never.",
+                "Plundered Paths: which biomes Forgotten Coordinates found in loot in dimension " + dimName + " (id " + dim + ") can",
+                "point to. A loot note lands on random spots near where it was found, so biomes covering more ground come up",
+                "more often. The weight changes that: 0 = never, and a biome with weight 20 comes up twice as often as one",
+                "with weight 10 covering as much ground. With all weights equal, only the ground they cover counts.",
                 "Biomes set to false in " + ConfigFiles.RECORDABLE_BIOMES + " are never picked, whatever their weight.",
                 "New biomes are added automatically (biomes " + LOOT_WEIGHT + "; isle, river and border biomes "
                         + LOOT_WEIGHT_CHILD + ", they record as their parent),",
-                "values already in this file are never changed. See ../README.txt.");
+                "values already in this file are never changed. See ../../README.txt.");
         loot.setSectionOrder(SECTION_PARENT, SECTION_ISLE, SECTION_RIVER, SECTION_BORDER, SECTION_OTHER);
 
         Map<String, Set<String>> defaultChildren = Collections.emptyMap();
@@ -186,27 +187,18 @@ public final class BiomeLists {
     }
 
     /**
-     * Picks a biome for a loot note by weight: biomes with a loot weight above 0 that are also recordable.
-     * @param exclude lower-cased registry names not to pick (tried already)
-     * @return the registry name, or null if no biome is left
+     * How likely a loot note accepts this biome when it lands on it: its weight in {@code loot_biomes.txt} divided by
+     * the highest weight there (so with all weights equal, biomes come up by how much ground they cover). 0 if its
+     * weight is 0, it isn't listed, or it isn't recordable.
      */
-    public static String pickLootBiome(World world, Random random, Set<String> exclude) {
+    public static double lootChance(World world, String id) {
         DimensionList list = get(world);
-        Map<String, Integer> candidates = new LinkedHashMap<>();
-        int total = 0;
-        for (Map.Entry<String, Integer> entry : list.loot.positiveWeights().entrySet()) {
-            String id = entry.getKey();
-            if (exclude.contains(id.toLowerCase(Locale.ROOT)) || !list.file.isEnabled(id)) continue;
-            candidates.put(id, entry.getValue());
-            total += entry.getValue();
-        }
-        if (total <= 0) return null;
-        int roll = random.nextInt(total);
-        for (Map.Entry<String, Integer> entry : candidates.entrySet()) {
-            roll -= entry.getValue();
-            if (roll < 0) return entry.getKey();
-        }
-        return null;
+        if (!list.file.isEnabled(id)) return 0;
+        int weight = list.loot.getWeight(id);
+        if (weight <= 0) return 0;
+        int highest = 0;
+        for (int w : list.loot.positiveWeights().values()) highest = Math.max(highest, w);
+        return (double) weight / highest;
     }
 
     /** Whether the parent list makes {@code childId} count as {@code parentId}. */

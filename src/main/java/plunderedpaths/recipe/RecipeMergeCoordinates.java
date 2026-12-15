@@ -22,7 +22,8 @@ public class RecipeMergeCoordinates extends IForgeRegistryEntry.Impl<IRecipe> im
         for (int i = 0; i < inv.getSizeInventory(); i++) {
             ItemStack stack = inv.getStackInSlot(i);
             if (stack.isEmpty()) continue;
-            if (stack.getItem() != ModRegistry.COORDINATES || ItemCoordinates.isBlank(stack)) return false;
+            if (stack.getItem() != ModRegistry.COORDINATES || ItemCoordinates.isBlank(stack)
+                    || plunderedpaths.loot.LootNotes.isPending(stack)) return false;
             notes++;
         }
         return notes >= 2;
