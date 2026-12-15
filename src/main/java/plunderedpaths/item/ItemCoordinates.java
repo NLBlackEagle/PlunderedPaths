@@ -103,10 +103,10 @@ public class ItemCoordinates extends Item {
             String lore = TargetText.noteLore(targets.get(0));
             if (!lore.isEmpty()) tooltip.add(TextFormatting.DARK_PURPLE + "" + TextFormatting.ITALIC + lore);
         }
-        if (GuiScreen.isCtrlKeyDown()) {
+        if (GuiScreen.isShiftKeyDown()) {
             tooltip.add(TextFormatting.DARK_GRAY + I18n.format("plunderedpaths.coordinates.write_hint"));
         } else {
-            tooltip.add(TextFormatting.DARK_GRAY + I18n.format("plunderedpaths.coordinates.ctrl_hint"));
+            tooltip.add(TextFormatting.DARK_GRAY + I18n.format("plunderedpaths.coordinates.shift_hint"));
         }
     }
 }

@@ -37,7 +37,6 @@ public class ItemCompass extends Item {
     /** Tooltip lists target counts for at most this many dimensions. */
     private static final int MAX_TOOLTIP_DIMENSIONS = 6;
     /** With Shift held, the tooltip lists this many entries around the selected one. */
-    private static final int NEARBY_ENTRIES = 9;
 
     public ItemCompass(String name) {
         setRegistryName(PlunderedPaths.MODID, name);
@@ -95,36 +94,12 @@ public class ItemCompass extends Item {
             tooltip.add(TextFormatting.DARK_AQUA + "  " + I18n.format("plunderedpaths.compass.dimension_count", TargetText.dimensionName(entry.getKey()), entry.getValue()));
         }
 
-        // Shift: nearby locations. Ctrl: how to use it. Neither: how to see those, to keep the tooltip short.
+        // Instructions only while Shift is held, to keep the tooltip short.
         if (GuiScreen.isShiftKeyDown()) {
-            addNearbyEntries(targets, selected < 0 ? 0 : selected, tooltip);
-        } else if (GuiScreen.isCtrlKeyDown()) {
             tooltip.add(TextFormatting.DARK_GRAY + I18n.format("plunderedpaths.compass.scroll_hint"));
             tooltip.add(TextFormatting.DARK_GRAY + I18n.format("plunderedpaths.compass.record_hint"));
         } else {
             tooltip.add(TextFormatting.DARK_GRAY + I18n.format("plunderedpaths.compass.shift_hint"));
-            tooltip.add(TextFormatting.DARK_GRAY + I18n.format("plunderedpaths.compass.ctrl_hint"));
         }
-    }
-
-    /** Up to {@link #NEARBY_ENTRIES} entries around the selected one, within its dimension. */
-    @SideOnly(Side.CLIENT)
-    private static void addNearbyEntries(List<Target> targets, int selected, List<String> tooltip) {
-        int dim = targets.get(selected).dim;
-        int first = selected;
-        while (first > 0 && targets.get(first - 1).dim == dim) first--;
-        int last = selected;
-        while (last < targets.size() - 1 && targets.get(last + 1).dim == dim) last++;
-
-        int from = Math.max(first, selected - NEARBY_ENTRIES / 2);
-        int to = Math.min(last, from + NEARBY_ENTRIES - 1);
-        from = Math.max(first, to - NEARBY_ENTRIES + 1);
-
-        if (from > first) tooltip.add(TextFormatting.GRAY + "  ...");
-        for (int i = from; i <= to; i++) {
-            TextFormatting color = i == selected ? TextFormatting.YELLOW : TextFormatting.WHITE;
-            tooltip.add(color + "  " + TargetText.liveName(targets.get(i)) + TargetText.debugCoords(targets.get(i)));
-        }
-        if (to < last) tooltip.add(TextFormatting.GRAY + "  ...");
     }
 }
