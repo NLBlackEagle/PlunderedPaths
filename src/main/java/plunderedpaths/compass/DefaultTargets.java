@@ -17,6 +17,7 @@ import java.util.Set;
  * Config "Default Targets": targets every new compass starts with. Added once per compass, the first time it is in
  * a player's inventory on the server (crafted, looted or taken from creative), marked by a flag on the stack.
  * Entries: {@code kind;dimension;id}, e.g. {@code biome;0;minecraft:plains} or {@code structure;0;Stronghold}.
+ * With "Record Starting Biome" on, the biome the player stands in is added too and selected.
  */
 public final class DefaultTargets {
 
@@ -40,6 +41,15 @@ public final class DefaultTargets {
         for (String entry : ForgeConfigHandler.server.defaultTargets) {
             Target target = parse(entry, player);
             if (target != null) added |= CompassTargets.addTarget(stack, target);
+        }
+
+        // The biome the player stands in becomes the selected target, so the needle points somewhere right away.
+        if (ForgeConfigHandler.server.recordStartingBiome) {
+            Target here = BiomeRecorder.currentBiome(player);
+            if (here != null) {
+                added |= CompassTargets.addTarget(stack, here);
+                CompassTargets.setSelected(stack, CompassTargets.indexOf(stack, here));
+            }
         }
         if (added) TargetResolver.trigger(player);
     }

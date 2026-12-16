@@ -1,7 +1,23 @@
 item.plunderedpaths.compass.name=Wanderer's Compass
 item.plunderedpaths.coordinates.name=Forgotten Coordinates
 
-plunderedpaths.compass.targeting=Targeting: %s (%s)
+# The selected target: action bar after scrolling, and first line of the compass tooltip.
+plunderedpaths.compass.targeting=%s [%s]
+plunderedpaths.compass.targeting.short=%s
+plunderedpaths.compass.targeting.structure=%s in %s
+plunderedpaths.compass.none_of_kind.structure=No structures recorded in %s
+plunderedpaths.compass.none_of_kind.biome=No biomes recorded in %s
+# Help lines (hold Shift on the item): %s = the key, highlighted.
+plunderedpaths.compass.help.target=%s + scroll: change target
+plunderedpaths.compass.help.dimension=%s + scroll: change dimension
+plunderedpaths.compass.help.kind=%s: switch between biomes and structures
+plunderedpaths.compass.help.record=%s: record the biome you are in
+plunderedpaths.coordinates.help.write=%s: note down where you are
+plunderedpaths.help.shift=Hold %s for info
+plunderedpaths.key.right_click=Right-click
+plunderedpaths.key.shift=Shift
+plunderedpaths.key.ctrl=Ctrl
+plunderedpaths.key.alt=Alt
 plunderedpaths.compass.recorded=You record %s to your compass.
 plunderedpaths.compass.recorded.border=You find yourself in %2$s, you record the biome it borders: %1$s.
 plunderedpaths.compass.recorded.river=You record %1$s, through which this river seems to flow.
@@ -9,21 +25,55 @@ plunderedpaths.compass.recorded.isle=You record %1$s, in which you found %2$s.
 plunderedpaths.compass.recorded.other=You record %1$s, of which %2$s seems to be a part.
 plunderedpaths.compass.already_recorded=You already recorded %s.
 plunderedpaths.compass.not_recordable=You fail to record %s, its location seems to be drifting.
-plunderedpaths.compass.record_hint=Right-click: record the biome you are in
 plunderedpaths.compass.no_targets=No recorded locations
 plunderedpaths.compass.position=%s/%s
-plunderedpaths.compass.dimension_count=%s: %s locations
+plunderedpaths.compass.dimension_count=%s: %s
+plunderedpaths.compass.count.biome=%s biome
+plunderedpaths.compass.count.biomes=%s biomes
+plunderedpaths.compass.count.structure=%s structure
+plunderedpaths.compass.count.structures=%s structures
 plunderedpaths.compass.more_dimensions=...and %s more dimensions
-plunderedpaths.compass.shift_hint=Hold Shift for info
-plunderedpaths.compass.scroll_hint=Shift + scroll: change target, Ctrl + scroll: change dimension
-plunderedpaths.coordinates.blank=Blank
-plunderedpaths.coordinates.write_hint=Right-click: note down the biome you are in
-plunderedpaths.coordinates.shift_hint=Hold Shift for info
-plunderedpaths.coordinates.pending=The ink is still drying...
+key.categories.plunderedpaths=Plundered Paths
+key.plunderedpaths.scroll_target=Compass: hold + scroll to change target
+key.plunderedpaths.scroll_dimension=Compass: hold + scroll to change dimension
+key.plunderedpaths.switch_kind=Compass: switch between biomes and structures
+plunderedpaths.coordinates.blank=A clean page, ready for ink.
+plunderedpaths.coordinates.pending.0=The faded writing is hard to make out...
+plunderedpaths.coordinates.pending.1=You squint at the worn, smudged ink...
+plunderedpaths.coordinates.pending.2=Time has nearly erased what was written here...
 plunderedpaths.coordinates.written=You note down %s.
 plunderedpaths.coordinates.already_written=You already noted down %s.
 plunderedpaths.coordinates.not_writable=You fail to note down %s, its location seems to be drifting.
+plunderedpaths.coordinates.no_structure=There is no structure here to note down.
+plunderedpaths.coordinates.cannot_write=You find nothing here worth noting down.
 plunderedpaths.ancient.marker=✦
+
+# Arrival (config Arrival Message): title = the target's name, with this subtitle; or this action bar line.
+# Per flavour set: plunderedpaths.arrival.<ancient|wilds>.<set> and plunderedpaths.arrival.actionbar.<ancient|wilds>.<set>
+# (ancient = where the player stands is painted). Without them, the general lines. %s = the target's name.
+plunderedpaths.arrival.subtitle=You have arrived at your destination
+plunderedpaths.arrival.actionbar=You have arrived at %s.
+# Structures: always these, wherever they stand.
+plunderedpaths.arrival.structure=What was lost lies before you
+plunderedpaths.arrival.actionbar.structure=You have reached the %s.
+plunderedpaths.arrival.ancient.dregora=A remnant of the old world, untouched by the blight
+plunderedpaths.arrival.wilds.dregora=The wild, untamed lands of Dregora
+plunderedpaths.arrival.actionbar.ancient.dregora=You have reached %s, a remnant of the old world.
+plunderedpaths.arrival.actionbar.wilds.dregora=You have reached %s, in the wilds of Dregora.
+plunderedpaths.arrival.ancient.dregora_underneath=The old world's workings, humming still
+plunderedpaths.arrival.wilds.dregora_underneath=Deep below, where the dread still lingers
+plunderedpaths.arrival.actionbar.ancient.dregora_underneath=You have reached %s, among the old world's workings.
+plunderedpaths.arrival.actionbar.wilds.dregora_underneath=You have reached %s, deep in the dark below.
+# Nether, End and Lost Cities: no painted maps yet, so wilds only. Once OTG-powered, map their preset to the same set.
+plunderedpaths.compass.wilds.dregora_nether=Scorched depths, ruled by what dwells in the flames.
+plunderedpaths.arrival.wilds.dregora_nether=Scorched depths, ruled by what dwells in the flames
+plunderedpaths.arrival.actionbar.wilds.dregora_nether=You have reached %s, deep in the burning dark.
+plunderedpaths.compass.wilds.dregora_end=Where all that was has drifted into the cosmic cold.
+plunderedpaths.arrival.wilds.dregora_end=Where all that was has drifted into the cosmic cold
+plunderedpaths.arrival.actionbar.wilds.dregora_end=You have reached %s, where all that was has drifted into the cosmic cold.
+plunderedpaths.compass.wilds.dregora_lostcities=The world that bled into ours.
+plunderedpaths.arrival.wilds.dregora_lostcities=The world that bled into ours
+plunderedpaths.arrival.actionbar.wilds.dregora_lostcities=You have reached %s, where the corruption first took root.
 # Flavour sets (config "Flavour Sets" maps a world to a set): plunderedpaths.compass.<ancient|wilds>.<set> and
 # plunderedpaths.coordinates.lore.<ancient|wilds>.<set>.0, .1, ...  Worlds without a set show no flavour line.
 plunderedpaths.compass.ancient.dregora=Remnants of the old world, kept from what consumed the rest.
@@ -53,10 +103,12 @@ plunderedpaths.debug.search.found=Search for %s: found at %s, %s (%s blocks), %s
 plunderedpaths.debug.search.not_generated=(does not generate in this world)
 plunderedpaths.debug.search.painted_only=(painted only: found on the painted map)
 plunderedpaths.debug.search.time_limit=(search time limit reached)
+plunderedpaths.debug.search.structure_cached=(remembered from an earlier search)
 plunderedpaths.debug.search.from_cache=(search time limit reached, used the nearest remembered one)
 plunderedpaths.debug.search.not_found=Search for %s: none within range, %s tiles read, %s ms work over %s s
 
-commands.plunderedpaths.usage=/plunderedpaths debug [on|off]  or  /plunderedpaths addtarget structure <name>
+commands.plunderedpaths.usage=/plunderedpaths debug [on|off], /plunderedpaths addtarget structure <name>, /plunderedpaths clearstructures
+commands.plunderedpaths.clearstructures=Forgot %s remembered structure searches.
 commands.plunderedpaths.addtarget.added=Added %s.
 commands.plunderedpaths.addtarget.exists=It already holds %s.
 commands.plunderedpaths.addtarget.no_compass=Hold a compass or Forgotten Coordinates to add a target.
@@ -67,3 +119,10 @@ plunderedpaths.dimension.overworld=Overworld
 plunderedpaths.dimension.the_nether=The Nether
 plunderedpaths.dimension.the_end=The End
 plunderedpaths.dimension.unknown=Dimension %s
+plunderedpaths.dimension.lostcities=Lost Cities
+# The name after "in" ("Mansion in the Overworld"); without a key the plain name.
+plunderedpaths.dimension.in.overworld=the Overworld
+plunderedpaths.dimension.in.the_nether=the Nether
+plunderedpaths.dimension.in.the_end=the End
+plunderedpaths.dimension.in.lostcities=the Lost Cities
+plunderedpaths.dimension.in.Underneath=the Underneath

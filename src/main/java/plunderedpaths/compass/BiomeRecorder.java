@@ -67,7 +67,7 @@ public final class BiomeRecorder {
         Target target = currentBiome(player);
         if (target == null) {
             if (here != null) {
-                player.sendStatusMessage(new TextComponentTranslation("plunderedpaths.compass.not_recordable", BiomeLookup.getName(here)), true);
+                player.sendStatusMessage(DimensionColours.label(new TextComponentTranslation("plunderedpaths.compass.not_recordable", DimensionColours.name(BiomeLookup.getName(here), player.dimension))), true);
             }
             return;
         }
@@ -76,7 +76,7 @@ public final class BiomeRecorder {
         if (added) TargetResolver.trigger(player);
         ITextComponent message = added
                 ? recordedMessage(player, target)
-                : new TextComponentTranslation("plunderedpaths.compass.already_recorded", target.getDisplayName());
+                : DimensionColours.label(new TextComponentTranslation("plunderedpaths.compass.already_recorded", DimensionColours.name(target.getDisplayName(), target.dim)));
         player.sendStatusMessage(message, true);
     }
 
@@ -88,10 +88,11 @@ public final class BiomeRecorder {
         Biome here = BiomeLookup.getBiome(player.world, new BlockPos(player));
         if (here != null && here.getRegistryName() != null && !here.getRegistryName().toString().equals(target.id)) {
             String childType = BiomeLists.getChildType(player.world, here);
-            return new TextComponentTranslation("plunderedpaths.compass.recorded." + childType,
-                    target.getDisplayName(), BiomeLookup.getName(here));
+            return DimensionColours.label(new TextComponentTranslation("plunderedpaths.compass.recorded." + childType,
+                    DimensionColours.name(target.getDisplayName(), target.dim), DimensionColours.name(BiomeLookup.getName(here), target.dim)));
         }
-        return new TextComponentTranslation("plunderedpaths.compass.recorded", target.getDisplayName());
+        return DimensionColours.label(new TextComponentTranslation("plunderedpaths.compass.recorded",
+                DimensionColours.name(target.getDisplayName(), target.dim)));
     }
 
     /**

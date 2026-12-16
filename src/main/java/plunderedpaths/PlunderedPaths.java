@@ -74,6 +74,7 @@ public class PlunderedPaths {
     public void serverStopped(FMLServerStoppedEvent event) {
         BiomeLists.clear();
         TargetResolver.clear();
+        plunderedpaths.compass.Arrival.clear();
         plunderedpaths.loot.LootNotes.clear();
         plunderedpaths.loot.Exploration.clear();
     }

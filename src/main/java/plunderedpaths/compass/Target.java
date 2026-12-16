@@ -89,16 +89,23 @@ public final class Target {
         return tag.getInteger(TAG_DIM) == dim && id.equals(tag.getString(TAG_ID)) && kind.equals(tag.getString(TAG_KIND));
     }
 
-    static int dimOf(NBTTagCompound tag) {
-        return tag.getInteger(TAG_DIM);
+    /** Sort order: by dimension, then biomes before structures, then by display name. */
+    public static int compare(Target a, Target b) {
+        int byDim = Integer.compare(a.dim, b.dim);
+        if (byDim != 0) return byDim;
+        int byKind = Integer.compare(kindOrder(a.kind), kindOrder(b.kind));
+        if (byKind != 0) return byKind;
+        return a.getDisplayName().compareToIgnoreCase(b.getDisplayName());
     }
 
-    /** Sort order: by dimension, then by display name. */
-    static int compare(NBTTagCompound tag, Target target) {
-        int byDim = Integer.compare(tag.getInteger(TAG_DIM), target.dim);
-        if (byDim != 0) return byDim;
-        String name = tag.getString(TAG_NAME).isEmpty() ? tag.getString(TAG_ID) : tag.getString(TAG_NAME);
-        return name.compareToIgnoreCase(target.getDisplayName());
+    private static int kindOrder(String kind) {
+        if (KIND_BIOME.equals(kind)) return 0;
+        if (KIND_STRUCTURE.equals(kind)) return 1;
+        return 2;
+    }
+
+    public boolean isStructure() {
+        return KIND_STRUCTURE.equals(kind);
     }
 
     /** Display name, falling back to the id. */

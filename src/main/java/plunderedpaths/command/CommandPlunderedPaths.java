@@ -12,6 +12,8 @@ import net.minecraft.item.ItemStack;
 import plunderedpaths.compass.CompassTargets;
 import plunderedpaths.compass.DebugMode;
 import plunderedpaths.compass.Target;
+import plunderedpaths.compass.search.StructureCache;
+import plunderedpaths.config.VanillaStructureList;
 import plunderedpaths.compass.search.TargetResolver;
 import plunderedpaths.item.ItemCompass;
 import plunderedpaths.item.ItemCoordinates;
@@ -52,6 +54,12 @@ public class CommandPlunderedPaths extends CommandBase {
             addStructure(getCommandSenderAsPlayer(sender), args[2]);
             return;
         }
+        if (args.length == 1 && "clearstructures".equalsIgnoreCase(args[0])) {
+            int count = 0;
+            for (net.minecraft.world.WorldServer world : server.worlds) count += StructureCache.get(world).clear();
+            sender.sendMessage(new TextComponentTranslation("commands.plunderedpaths.clearstructures", count));
+            return;
+        }
         if (args.length < 1 || args.length > 2 || !"debug".equalsIgnoreCase(args[0])) {
             throw new WrongUsageException(getUsage(sender));
         }
@@ -79,7 +87,9 @@ public class CommandPlunderedPaths extends CommandBase {
             player.sendMessage(new TextComponentTranslation("commands.plunderedpaths.addtarget.no_compass"));
             return;
         }
-        Target target = new Target(Target.KIND_STRUCTURE, name, name, player.dimension,
+        String type = VanillaStructureList.canonical(name);
+        if (type != null) name = type;
+        Target target = new Target(Target.KIND_STRUCTURE, name, VanillaStructureList.displayName(name), player.dimension,
                 (int) Math.floor(player.posX), (int) Math.floor(player.posZ));
         boolean added = CompassTargets.addTarget(compass, target);
         if (added) TargetResolver.trigger(player);
@@ -92,7 +102,7 @@ public class CommandPlunderedPaths extends CommandBase {
 
     @Override
     public List<String> getTabCompletions(MinecraftServer server, ICommandSender sender, String[] args, @Nullable BlockPos targetPos) {
-        if (args.length == 1) return getListOfStringsMatchingLastWord(args, "debug", "addtarget");
+        if (args.length == 1) return getListOfStringsMatchingLastWord(args, "debug", "addtarget", "clearstructures");
         if (args.length == 2 && "debug".equalsIgnoreCase(args[0])) return getListOfStringsMatchingLastWord(args, "on", "off");
         if (args.length == 2 && "addtarget".equalsIgnoreCase(args[0])) return getListOfStringsMatchingLastWord(args, "structure");
         if (args.length == 3 && "addtarget".equalsIgnoreCase(args[0])) {

@@ -15,19 +15,61 @@ public class ForgeConfigHandler {
 	@Config.Name("Server Options")
 	public static ServerConfig server = new ServerConfig();
 
+	@Config.Comment("Display Options, read by both the server (action bar messages) and the client (tooltips)")
+	@Config.Name("Display Options")
+	public static DisplayConfig display = new DisplayConfig();
+
+	public static class DisplayConfig {
+
+		@Config.Comment("Text colour per dimension, for biome and dimension names in action bar messages and compass and note tooltips.\n" +
+				"Format: dimension;colour. Colours: black, dark_blue, dark_green, dark_aqua, dark_red, dark_purple, gold, gray,\n" +
+				"dark_gray, blue, green, aqua, red, light_purple, yellow, white. Unlisted dimensions use gold names and dark_aqua dimensions.")
+		@Config.Name("Dimension Colours")
+		public String[] dimensionColours = {
+				"-1;red",
+				"0;aqua",
+				"1;light_purple",
+				"3;dark_red",
+				"111;dark_gray"
+		};
+
+		@Config.Comment("Text colour of structure names (Mansion, Village, ...), whatever their dimension. Same colours as above.")
+		@Config.Name("Structure Colour")
+		public String structureColour = "blue";
+	}
+
 	public static class ServerConfig {
 
 		@Config.Comment("Chest loot tables that can contain Forgotten Coordinates, with the drop chance for each.\n" +
 				"Format: lootTable;chance (chance from 0.0 to 1.0)")
 		@Config.Name("Coordinate Loot Tables")
 		public String[] coordinateLootTables = {
-				"minecraft:chests/simple_dungeon;0.15",
-				"minecraft:chests/abandoned_mineshaft;0.10",
-				"minecraft:chests/desert_pyramid;0.15",
-				"minecraft:chests/jungle_temple;0.15",
-				"minecraft:chests/stronghold_library;0.25",
-				"minecraft:chests/woodland_mansion;0.20"
+				"minecraft:chests/simple_dungeon;0.35",
+				"minecraft:chests/abandoned_mineshaft;0.20",
+				"minecraft:chests/desert_pyramid;0.30",
+				"minecraft:chests/jungle_temple;0.35",
+				"minecraft:chests/stronghold_library;0.50",
+				"minecraft:chests/woodland_mansion;0.35"
 		};
+
+		@Config.Comment("How Forgotten Coordinates with biomes come to be. Copying, merging and adding notes to a compass always work.\n" +
+				"0 = never, 1 = only found in loot, 2 = only written by right-clicking a blank note, 3 = both.")
+		@Config.Name("Biome Coordinates")
+		@Config.RangeInt(min = 0, max = 3)
+		public int biomeCoordinates = 3;
+
+		@Config.Comment("How Forgotten Coordinates with structures come to be (the types enabled in structures/vanilla.txt).\n" +
+				"0 = never, 1 = only found in loot, 2 = only written by right-clicking a blank note inside a structure, 3 = both.\n" +
+				"A note found in loot then leads to the nearest structure of its type.")
+		@Config.Name("Structure Coordinates")
+		@Config.RangeInt(min = 0, max = 3)
+		public int structureCoordinates = 1;
+
+		@Config.Comment("When both biome and structure notes come from loot: the share of loot notes that point to a structure.\n" +
+				"A note holds either biomes or one structure, never both.")
+		@Config.Name("Structure Note Share")
+		@Config.RangeDouble(min = 0.0, max = 1.0)
+		public double structureNoteShare = 0.25;
 
 		@Config.Comment("Closest (in blocks) a Forgotten Coordinates note found in loot can point to, from where it was found.")
 		@Config.Name("Loot Note Min Distance")
@@ -85,6 +127,31 @@ public class ForgeConfigHandler {
 		@Config.Name("Default Targets")
 		public String[] defaultTargets = {};
 
+		@Config.Comment("If true, a new compass records the biome the player stands in the first time it is in their inventory,\n" +
+				"and points to it, so the needle doesn't spin until something is recorded. Not when that biome can't be recorded.")
+		@Config.Name("Record Starting Biome")
+		public boolean recordStartingBiome = true;
+
+		@Config.Comment("If true, entering another dimension switches every compass in the inventory to a target there:\n" +
+				"the one last selected in that dimension, or else the biome the player arrives in (when it can be recorded),\n" +
+				"so the needle doesn't spin while it still points to the dimension left behind.")
+		@Config.Name("Switch Target On Dimension Change")
+		public boolean switchOnDimensionChange = true;
+
+		@Config.Comment("What a player sees on reaching the target of a compass in their hotbar or offhand.\n" +
+				"0 = nothing, 1 = action bar message, 2 = title (the target's name) with a subtitle.\n" +
+				"A biome counts as reached on entering it (isle, river and border biomes count as their parent), a structure\n" +
+				"within the Structure Arrival Radius. Not when the player already stood there when the target was selected,\n" +
+				"and again only after being away from it for a while.")
+		@Config.Name("Arrival Message")
+		@Config.RangeInt(min = 0, max = 2)
+		public int arrivalMessage = 2;
+
+		@Config.Comment("How close (in blocks) a player must come to a structure target for the arrival message.")
+		@Config.Name("Structure Arrival Radius")
+		@Config.RangeInt(min = 4, max = 512)
+		public int structureArrivalRadius = 48;
+
 		@Config.Comment("How far (in blocks) a compass searches first for the nearest area of its target biome.\n" +
 				"Only when there is none, the search goes on to the Biome Search Wide Radius.")
 		@Config.Name("Biome Search Close Radius")
@@ -134,7 +201,10 @@ public class ForgeConfigHandler {
 		@Config.Name("Flavour Sets")
 		public String[] flavourSets = {
 				"DregoraRL=dregora",
-				"Underneath=dregora_underneath"
+				"Underneath=dregora_underneath",
+				"the_nether=dregora_nether",
+				"the_end=dregora_end",
+				"lostcities=dregora_lostcities"
 		};
 
 		@Config.Comment("Milliseconds per server tick that compass searches may use. Searches continue on later ticks.\n" +

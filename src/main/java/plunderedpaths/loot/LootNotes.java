@@ -27,6 +27,8 @@ import plunderedpaths.compass.FlavourSets;
 import plunderedpaths.compass.Target;
 import plunderedpaths.compass.search.BiomeTileCache;
 import plunderedpaths.compass.search.ImageHearts;
+import plunderedpaths.compass.search.StructureCache;
+import plunderedpaths.config.VanillaStructureList;
 import plunderedpaths.config.BiomeLists;
 import plunderedpaths.handlers.ForgeConfigHandler;
 import plunderedpaths.handlers.ModRegistry;
@@ -83,12 +85,28 @@ public final class LootNotes {
         DONE.clear();
     }
 
+    /**
+     * On a note written from loot: it is an old, found note and shows the lore of where it points. Crafted,
+     * self-written, copied and merged notes don't carry it.
+     */
+    public static final String TAG_FOUND = "Found";
+
+    public static boolean isFound(ItemStack stack) {
+        return stack.hasTagCompound() && stack.getTagCompound().getBoolean(TAG_FOUND);
+    }
+
+    /** The pending note's id, for picking its line while it is being written. */
+    public static String pendingId(ItemStack stack) {
+        return isPending(stack) ? stack.getTagCompound().getString(LootFunctionPending.TAG_PENDING) : "";
+    }
+
     public static boolean isPending(ItemStack stack) {
         return stack.hasTagCompound() && stack.getTagCompound().hasKey(LootFunctionPending.TAG_PENDING);
     }
 
     @SubscribeEvent
     public static void onLootTableLoad(LootTableLoadEvent event) {
+        if (!CoordinateRules.anyFromLoot()) return;
         for (String entry : ForgeConfigHandler.server.coordinateLootTables) {
             String[] parts = entry.split(";");
             if (parts.length != 2 || !new ResourceLocation(parts[0].trim()).equals(event.getName())) continue;
@@ -115,7 +133,7 @@ public final class LootNotes {
         List<Target> done = DONE.remove(id);
         if (done != null) {
             stack.getTagCompound().removeTag(LootFunctionPending.TAG_PENDING);
-            if (stack.getTagCompound().isEmpty()) stack.setTagCompound(null);
+            stack.getTagCompound().setBoolean(TAG_FOUND, true);
             for (Target target : done) CompassTargets.addTarget(stack, target);
             return;
         }
@@ -149,10 +167,14 @@ public final class LootNotes {
         final int dim;
         final int originX;
         final int originZ;
-        final int wanted;
+        int wanted;
         final Random random = new Random();
         final List<Target> found = new ArrayList<>();
         final Set<String> used = new HashSet<>();
+        /** A structure note: one structure type, the nearest of it from where the note was found. */
+        boolean structure;
+        /** Structure types still to try, in random order. */
+        final List<String> structureTypes = new ArrayList<>(VanillaStructureList.enabledNames());
         int attemptsLeft = ForgeConfigHandler.server.lootAttempts;
         int rejects = 0;
         boolean gaveUp = false;
@@ -169,15 +191,23 @@ public final class LootNotes {
             for (int i = 0; i < extras; i++) {
                 if (random.nextDouble() < ForgeConfigHandler.server.lootExtraEntryChance) count++;
             }
-            this.wanted = count;
+            boolean biomes = CoordinateRules.biomesFromLoot();
+            boolean structures = CoordinateRules.structuresFromLoot() && !structureTypes.isEmpty();
+            this.structure = structures && (!biomes || random.nextDouble() < ForgeConfigHandler.server.structureNoteShare);
+            this.wanted = structure ? 1 : (biomes ? count : 0);
+            java.util.Collections.shuffle(structureTypes, random);
         }
 
         boolean isDone() {
             return gaveUp || found.size() >= wanted;
         }
 
-        /** Tries one spot. */
+        /** Tries one spot, or one structure type. */
         void step(WorldServer world) {
+            if (structure) {
+                stepStructure(world);
+                return;
+            }
             int min = Math.max(0, ForgeConfigHandler.server.lootMinDistance);
             int max = Math.max(min, ForgeConfigHandler.server.lootMaxDistance);
             double distance = min + random.nextDouble() * (max - min); // even by distance
@@ -204,6 +234,43 @@ public final class LootNotes {
             used.add(id.toLowerCase(Locale.ROOT));
             attemptsLeft = ForgeConfigHandler.server.lootAttempts;
             rejects = 0;
+        }
+
+        /**
+         * Tries the next structure type: its nearest instance from where the note was found, if within Loot Note Max
+         * Distance. Uses and fills the structure cache (one search per type and cell). When no type has one in reach,
+         * the note becomes a biome note if those come from loot, otherwise it stays blank.
+         */
+        private void stepStructure(WorldServer world) {
+            if (structureTypes.isEmpty()) {
+                structure = false;
+                if (CoordinateRules.biomesFromLoot()) wanted = 1;
+                else gaveUp = true;
+                return;
+            }
+            String type = structureTypes.remove(0);
+            StructureCache cache = StructureCache.get(world);
+            StructureCache.Entry known = cache.lookup(type, originX, originZ);
+            boolean found;
+            int x, z;
+            if (known != null) {
+                found = known.found;
+                x = known.x;
+                z = known.z;
+            } else {
+                BlockPos pos = world.findNearestStructure(type, new BlockPos(originX, 64, originZ), false);
+                found = pos != null;
+                x = found ? pos.getX() : 0;
+                z = found ? pos.getZ() : 0;
+                cache.remember(type, originX, originZ, found, x, z);
+            }
+            if (!found) return;
+            long dx = x - originX;
+            long dz = z - originZ;
+            long max = ForgeConfigHandler.server.lootMaxDistance;
+            if (dx * dx + dz * dz > max * max) return;
+            this.found.add(new Target(Target.KIND_STRUCTURE, type, VanillaStructureList.displayName(type), dim, x, z, ImageHearts.isPainted(world, x, z),
+                    FlavourSets.get(world)));
         }
 
         /** The biome at the spot as it would record (isle, river, border biome: its parent), or null. */

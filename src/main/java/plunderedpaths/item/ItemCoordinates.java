@@ -17,6 +17,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.util.text.TextFormatting;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
 import net.minecraft.world.biome.Biome;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
@@ -25,9 +26,12 @@ import plunderedpaths.client.TargetText;
 import plunderedpaths.compass.BiomeLookup;
 import plunderedpaths.compass.BiomeRecorder;
 import plunderedpaths.compass.CompassTargets;
+import plunderedpaths.compass.DimensionColours;
 import plunderedpaths.compass.FlavourSets;
 import plunderedpaths.compass.Target;
 import plunderedpaths.compass.search.ImageHearts;
+import plunderedpaths.config.VanillaStructureList;
+import plunderedpaths.loot.CoordinateRules;
 import plunderedpaths.loot.LootNotes;
 
 import javax.annotation.Nullable;
@@ -70,7 +74,14 @@ public class ItemCoordinates extends Item {
         if (LootNotes.isPending(stack)) return new ActionResult<>(EnumActionResult.PASS, stack);
         if (world.isRemote) return new ActionResult<>(EnumActionResult.SUCCESS, stack);
 
-        Target target = BiomeRecorder.currentBiome(player);
+        // Inside a structure (if those can be written) the structure, otherwise the biome (if those can be).
+        Target target = CoordinateRules.structuresWritten() ? structureHere(world, player) : null;
+        if (target == null && !CoordinateRules.biomesWritten()) {
+            player.sendStatusMessage(DimensionColours.label(new TextComponentTranslation(CoordinateRules.structuresWritten()
+                    ? "plunderedpaths.coordinates.no_structure" : "plunderedpaths.coordinates.cannot_write")), true);
+            return new ActionResult<>(EnumActionResult.FAIL, stack);
+        }
+        if (target == null) target = BiomeRecorder.currentBiome(player);
         if (target != null) {
             // Where it was written: only flavour (the note's lore), compasses work it out where they point.
             boolean ancient = ImageHearts.isPainted(world, (int) Math.floor(player.posX), (int) Math.floor(player.posZ));
@@ -79,20 +90,20 @@ public class ItemCoordinates extends Item {
         if (target == null) {
             Biome here = BiomeLookup.getBiome(world, new BlockPos(player));
             if (here != null) {
-                player.sendStatusMessage(new TextComponentTranslation("plunderedpaths.coordinates.not_writable", BiomeLookup.getName(here)), true);
+                player.sendStatusMessage(DimensionColours.label(new TextComponentTranslation("plunderedpaths.coordinates.not_writable", DimensionColours.name(BiomeLookup.getName(here), player.dimension))), true);
             }
             return new ActionResult<>(EnumActionResult.FAIL, stack);
         }
 
         if (CompassTargets.contains(stack, target.kind, target.id, target.dim)) {
-            player.sendStatusMessage(new TextComponentTranslation("plunderedpaths.coordinates.already_written", target.getDisplayName()), true);
+            player.sendStatusMessage(DimensionColours.label(new TextComponentTranslation("plunderedpaths.coordinates.already_written", DimensionColours.name(target))), true);
             return new ActionResult<>(EnumActionResult.FAIL, stack);
         }
 
         ItemStack written = stack.copy();
         written.setCount(1);
         CompassTargets.addTarget(written, target);
-        player.sendStatusMessage(new TextComponentTranslation("plunderedpaths.coordinates.written", target.getDisplayName()), true);
+        player.sendStatusMessage(DimensionColours.label(new TextComponentTranslation("plunderedpaths.coordinates.written", DimensionColours.name(target))), true);
         if (stack.getCount() == 1) return new ActionResult<>(EnumActionResult.SUCCESS, written);
 
         stack.shrink(1);
@@ -100,30 +111,46 @@ public class ItemCoordinates extends Item {
         return new ActionResult<>(EnumActionResult.SUCCESS, stack);
     }
 
+    /** The enabled vanilla structure type the player stands in, as a target at their position, or null. */
+    @Nullable
+    private static Target structureHere(World world, EntityPlayer player) {
+        if (!(world instanceof WorldServer)) return null;
+        BlockPos pos = new BlockPos(player);
+        for (String type : VanillaStructureList.enabledNames()) {
+            if (((WorldServer) world).getChunkProvider().isInsideStructure(world, type, pos)) {
+                return new Target(Target.KIND_STRUCTURE, type, VanillaStructureList.displayName(type), player.dimension, pos.getX(), pos.getZ());
+            }
+        }
+        return null;
+    }
+
     @Override
     @SideOnly(Side.CLIENT)
     public void addInformation(ItemStack stack, @Nullable World world, List<String> tooltip, ITooltipFlag flag) {
         if (LootNotes.isPending(stack)) {
-            tooltip.add(TextFormatting.GRAY + "" + TextFormatting.ITALIC + I18n.format("plunderedpaths.coordinates.pending"));
+            tooltip.add(TextFormatting.GRAY + "" + TextFormatting.ITALIC + TargetText.pendingLine(LootNotes.pendingId(stack)));
             return;
         }
         List<Target> targets = CompassTargets.getTargets(stack);
         if (targets.isEmpty()) {
-            tooltip.add(TextFormatting.GRAY + I18n.format("plunderedpaths.coordinates.blank"));
-            tooltip.add(TextFormatting.DARK_GRAY + I18n.format("plunderedpaths.coordinates.write_hint"));
+            tooltip.add(TextFormatting.GRAY + "" + TextFormatting.ITALIC + I18n.format("plunderedpaths.coordinates.blank"));
+            tooltip.add(TargetText.help("plunderedpaths.coordinates.help.write", I18n.format("plunderedpaths.key.right_click")));
             return;
         }
         for (Target target : targets) {
-            tooltip.add(TextFormatting.WHITE + TargetText.name(target, target.ancient) + TextFormatting.DARK_AQUA + " (" + TargetText.dimensionName(target.dim) + ")" + TargetText.debugCoords(target));
+            tooltip.add(DimensionColours.forTarget(target) + TargetText.name(target, target.ancient) + TextFormatting.GRAY + " ["
+                    + DimensionColours.forDimension(target.dim) + TextFormatting.BOLD + TargetText.dimensionName(target.dim)
+                    + TextFormatting.RESET + TextFormatting.GRAY + "]" + TargetText.debugCoords(target));
         }
-        if (targets.size() == 1) {
+        // Old lore only on notes found in loot, not on crafted, self-written or copied ones.
+        if (targets.size() == 1 && LootNotes.isFound(stack)) {
             String lore = TargetText.noteLore(targets.get(0));
             if (!lore.isEmpty()) tooltip.add(TextFormatting.DARK_PURPLE + "" + TextFormatting.ITALIC + lore);
         }
         if (GuiScreen.isShiftKeyDown()) {
-            tooltip.add(TextFormatting.DARK_GRAY + I18n.format("plunderedpaths.coordinates.write_hint"));
+            tooltip.add(TargetText.help("plunderedpaths.coordinates.help.write", I18n.format("plunderedpaths.key.right_click")));
         } else {
-            tooltip.add(TextFormatting.DARK_GRAY + I18n.format("plunderedpaths.coordinates.shift_hint"));
+            tooltip.add(TargetText.shiftHint());
         }
     }
 }

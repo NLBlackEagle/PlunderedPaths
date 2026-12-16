@@ -56,6 +56,9 @@ public final class TargetResolver {
     private static final class Tracked {
         int originX, originZ;
         boolean pending;
+        /** Last result: found, and where. */
+        boolean found;
+        int resultX, resultZ;
         /** Bumped by each new search, so a superseded search's result is dropped. */
         int generation;
     }
@@ -99,6 +102,16 @@ public final class TargetResolver {
         PlayerState state = state(player);
         state.triggered = true;
         state.force = true;
+    }
+
+    /**
+     * Where the player's carried target with this key last resolved to: {x, z}, or null if not found or not resolved
+     * yet. Server side.
+     */
+    public static int[] getResolved(EntityPlayer player, String key) {
+        PlayerState state = PLAYERS.get(player.getUniqueID());
+        Tracked tracked = state == null ? null : state.tracked.get(key);
+        return tracked == null || !tracked.found ? null : new int[]{tracked.resultX, tracked.resultZ};
     }
 
     private static PlayerState state(EntityPlayer player) {
@@ -225,6 +238,9 @@ public final class TargetResolver {
             queued.job.addWork(System.nanoTime() - started);
             if (done) {
                 state.pending = false;
+                state.found = queued.job.isFound();
+                state.resultX = queued.job.getResultX();
+                state.resultZ = queued.job.getResultZ();
                 EntityPlayerMP player = FMLCommonHandler.instance().getMinecraftServerInstance().getPlayerList().getPlayerByUUID(queued.player);
                 if (player != null) {
                     SearchJob job = queued.job;

@@ -17,9 +17,11 @@ import net.minecraft.world.World;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 import plunderedpaths.PlunderedPaths;
+import plunderedpaths.client.CompassKeys;
 import plunderedpaths.client.TargetText;
 import plunderedpaths.compass.BiomeRecorder;
 import plunderedpaths.compass.CompassTargets;
+import plunderedpaths.compass.DimensionColours;
 import plunderedpaths.compass.LiveTargets;
 import plunderedpaths.compass.DefaultTargets;
 import plunderedpaths.compass.Target;
@@ -66,13 +68,13 @@ public class ItemCompass extends Item {
         List<Target> targets = CompassTargets.getTargets(stack);
         if (targets.isEmpty()) {
             tooltip.add(TextFormatting.GRAY + I18n.format("plunderedpaths.compass.no_targets"));
-            tooltip.add(TextFormatting.DARK_GRAY + I18n.format("plunderedpaths.compass.record_hint"));
+            tooltip.add(TargetText.help("plunderedpaths.compass.help.record", I18n.format("plunderedpaths.key.right_click")));
             return;
         }
 
         int selected = CompassTargets.getSelected(stack);
         if (selected >= 0) {
-            tooltip.add(TextFormatting.GOLD + TargetText.targetingWithPosition(stack, selected));
+            tooltip.add("  " + TargetText.targetingWithPosition(stack, selected));
             // Where the target resolves to right now: the remnant (painted map) or the wilds. Nothing until resolved,
             // and a pack can blank either line in its lang file.
             LiveTargets.Position live = LiveTargets.get(targets.get(selected));
@@ -82,24 +84,38 @@ public class ItemCompass extends Item {
             }
         }
 
-        // Count per dimension, in list order (the list is sorted by dimension).
-        Map<Integer, Integer> counts = new LinkedHashMap<>();
-        for (Target target : targets) counts.merge(target.dim, 1, Integer::sum);
+        // Count per dimension, biomes and structures apart, in list order (the list is sorted by dimension).
+        Map<Integer, int[]> counts = new LinkedHashMap<>();
+        for (Target target : targets) counts.computeIfAbsent(target.dim, k -> new int[2])[target.isStructure() ? 1 : 0]++;
         int shownDims = 0;
-        for (Map.Entry<Integer, Integer> entry : counts.entrySet()) {
+        for (Map.Entry<Integer, int[]> entry : counts.entrySet()) {
             if (shownDims++ == MAX_TOOLTIP_DIMENSIONS) {
                 tooltip.add(TextFormatting.GRAY + "  " + I18n.format("plunderedpaths.compass.more_dimensions", counts.size() - MAX_TOOLTIP_DIMENSIONS));
                 break;
             }
-            tooltip.add(TextFormatting.DARK_AQUA + "  " + I18n.format("plunderedpaths.compass.dimension_count", TargetText.dimensionName(entry.getKey()), entry.getValue()));
+            int dim = entry.getKey();
+            tooltip.add(DimensionColours.forDimension(dim) + "  " + I18n.format("plunderedpaths.compass.dimension_count",
+                    TargetText.dimensionName(dim), countText(entry.getValue()[0], entry.getValue()[1])));
         }
 
-        // Instructions only while Shift is held, to keep the tooltip short.
+        // Instructions only while Shift is held, one control per line.
         if (GuiScreen.isShiftKeyDown()) {
-            tooltip.add(TextFormatting.DARK_GRAY + I18n.format("plunderedpaths.compass.scroll_hint"));
-            tooltip.add(TextFormatting.DARK_GRAY + I18n.format("plunderedpaths.compass.record_hint"));
+            tooltip.add(TargetText.help("plunderedpaths.compass.help.target", CompassKeys.name(CompassKeys.TARGET)));
+            tooltip.add(TargetText.help("plunderedpaths.compass.help.dimension", CompassKeys.name(CompassKeys.DIMENSION)));
+            tooltip.add(TargetText.help("plunderedpaths.compass.help.kind", CompassKeys.name(CompassKeys.KIND)));
+            tooltip.add(TargetText.help("plunderedpaths.compass.help.record", I18n.format("plunderedpaths.key.right_click")));
         } else {
-            tooltip.add(TextFormatting.DARK_GRAY + I18n.format("plunderedpaths.compass.shift_hint"));
+            tooltip.add(TargetText.shiftHint());
         }
+    }
+
+    /** "87 biomes, 4 structures", leaving out a kind with none. */
+    @SideOnly(Side.CLIENT)
+    private static String countText(int biomes, int structures) {
+        String b = I18n.format(biomes == 1 ? "plunderedpaths.compass.count.biome" : "plunderedpaths.compass.count.biomes", biomes);
+        String s = I18n.format(structures == 1 ? "plunderedpaths.compass.count.structure" : "plunderedpaths.compass.count.structures", structures);
+        if (structures == 0) return b;
+        if (biomes == 0) return s;
+        return b + ", " + s;
     }
 }
