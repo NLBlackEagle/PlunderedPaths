@@ -127,11 +127,23 @@ public final class OTGBiomeClassifier {
         }
 
         // FromImage: the image can place any loaded biome (and with ImageMode ContinueNormal, groups, isles,
-        // rivers and borders still apply outside it). Biomes that fit none of the lists count as parents.
+        // rivers and borders still apply outside it). Biomes that fit none of the lists count as parents, except
+        // painted edges and borders (named "... Edge", "... Border"): those go with the border biomes, so loot notes
+        // don't land on them. They have no parent: a compass records them as themselves.
         if (worldConfig.biomeMode == OTG.getBiomeModeManager().FROM_IMAGE) {
-            for (String name : ids.keySet()) add(result, BiomeLists.SECTION_PARENT, name, ids, placed);
+            for (String name : ids.keySet()) {
+                add(result, isPaintedBorder(name) ? BiomeLists.SECTION_BORDER : BiomeLists.SECTION_PARENT, name, ids, placed);
+            }
         }
         return result;
+    }
+
+    /**
+     * A biome named as an edge or border ("Bog Forest Edge", "Crystal Abyss Region Border", "Ice Volcano CalderaEdge").
+     * Case-sensitive on the capital, so words like "Hedge" don't count.
+     */
+    private static boolean isPaintedBorder(String name) {
+        return name.contains("Edge") || name.contains("Border");
     }
 
     private static void add(Result result, String section, String configName, Map<String, String> ids, Set<String> placed) {

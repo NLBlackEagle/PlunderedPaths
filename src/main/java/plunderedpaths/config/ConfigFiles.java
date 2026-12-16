@@ -138,6 +138,8 @@ public final class ConfigFiles {
             "    where it was found (Loot Note Min/Max Distance in plunderedpaths.cfg), so biomes covering more ground",
             "    come up more often. 0 = never; weight 20 comes up twice as often as weight 10 on as much ground.",
             "    Defaults: 10 for biomes, 0 for isle, river and border biomes (they record as their parent).",
+            "    Biomes painted on an OTG map whose name has Edge or Border in it are listed as border biomes with 0",
+            "    too, but without a parent: they record as themselves.",
             "    Which chests hold notes is set with Coordinate Loot Tables in plunderedpaths.cfg.",
             "",
             "In both biome lists the sections only group the list for reading: on OTG worlds by how OTG places",
